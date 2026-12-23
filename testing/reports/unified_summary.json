@@ -1,27 +1,46 @@
 {
-  "generated_utc": "2026-12-23T15:43:04Z",
+  "generated_utc": "2026-12-23T17:22:45Z",
   "workbook": "testing/test-cases/Complete_Software_Testing_Suite.xlsx",
   "total_designed_test_cases": 1200,
+  "total_executed": 60,
+  "total_passed": 42,
+  "total_failed": 18,
+  "total_not_executed": 1140,
   "categories": [
     {
       "category": "Mobile Application Testing",
       "designed_cases": 300,
-      "executed_runtime": false,
-      "status": "Not Executed",
-      "notes": "Requires Android SDK/emulator + debug APK + Appium server (not installed on current host)."
+      "passed": 1,
+      "failed": 0,
+      "blocked": 0,
+      "in_progress": 0,
+      "not_executed": 299,
+      "executed": 1,
+      "status": "Partial (CI Unit Tests Passed)",
+      "notes": "MOB-069 (JsonUsersParserTest) verified Passed in GitHub Actions Run 51388850024 (7/7 JVM unit tests passed). 299 Appium/device/backend cases remain Not Executed."
     },
     {
       "category": "Website Testing",
       "designed_cases": 300,
-      "executed_runtime": false,
-      "status": "Not Executed",
-      "notes": "Requires Node.js/npm + Playwright browsers + Vite build (not installed on current host)."
+      "passed": 25,
+      "failed": 0,
+      "blocked": 0,
+      "in_progress": 0,
+      "not_executed": 275,
+      "executed": 25,
+      "status": "Partial (CI Build & Playwright Smoke Passed)",
+      "notes": "25 cases verified Passed in GitHub Actions Run 51375155478 (typecheck, build, Chromium Playwright smoke; login/feed mocked). 275 live/manual cases remain Not Executed."
     },
     {
       "category": "Security Testing",
       "designed_cases": 300,
-      "executed_runtime": true,
-      "status": "Static Audit Executed",
+      "passed": 16,
+      "failed": 18,
+      "blocked": 0,
+      "in_progress": 0,
+      "not_executed": 266,
+      "executed": 34,
+      "status": "Partial (Static Audit Executed)",
       "files_scanned": 291,
       "findings": 33,
       "severity_summary": {
@@ -30,14 +49,19 @@
         "Medium": 28,
         "Low": 0
       },
-      "notes": "Read-only static audit executed; dynamic ZAP/Semgrep/Trivy/MobSF require external CLIs or staging URL."
+      "notes": "Static audit executed locally & CI Run 51388850164 (16 Passed, 18 Failed with exact file:line evidence). 266 DAST/SCA/manual cases remain Not Executed."
     },
     {
       "category": "Load and Performance Testing",
       "designed_cases": 300,
-      "executed_runtime": false,
+      "passed": 0,
+      "failed": 0,
+      "blocked": 0,
+      "in_progress": 0,
+      "not_executed": 300,
+      "executed": 0,
       "status": "Not Executed",
-      "notes": "Requires k6/Locust/JMeter and running local/staging PHP + MySQL backend (not running on current host)."
+      "notes": "ZERO performance runs executed (0 GitHub Actions runs on performance-tests.yml; no local PHP/MySQL backend). All 300 PERF cases remain Not Executed."
     }
   ]
 }

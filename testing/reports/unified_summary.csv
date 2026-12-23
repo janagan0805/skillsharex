@@ -1,5 +1,5 @@
-category,designed_cases,status,notes
-Mobile Application Testing,300,Not Executed,Requires Android SDK/emulator + debug APK + Appium server (not installed on current host).
-Website Testing,300,Not Executed,Requires Node.js/npm + Playwright browsers + Vite build (not installed on current host).
-Security Testing,300,Static Audit Executed,Read-only static audit executed; dynamic ZAP/Semgrep/Trivy/MobSF require external CLIs or staging URL.
-Load and Performance Testing,300,Not Executed,Requires k6/Locust/JMeter and running local/staging PHP + MySQL backend (not running on current host).
+category,designed_cases,executed,passed,failed,not_executed,status,notes
+Mobile Application Testing,300,1,1,0,299,Partial (CI Unit Tests Passed),MOB-069 (JsonUsersParserTest) verified Passed in GitHub Actions Run 51388850024 (7/7 JVM unit tests passed). 299 Appium/device/backend cases remain Not Executed.
+Website Testing,300,25,25,0,275,Partial (CI Build & Playwright Smoke Passed),"25 cases verified Passed in GitHub Actions Run 51375155478 (typecheck, build, Chromium Playwright smoke; login/feed mocked). 275 live/manual cases remain Not Executed."
+Security Testing,300,34,16,18,266,Partial (Static Audit Executed),"Static audit executed locally & CI Run 51388850164 (16 Passed, 18 Failed with exact file:line evidence). 266 DAST/SCA/manual cases remain Not Executed."
+Load and Performance Testing,300,0,0,0,300,Not Executed,ZERO performance runs executed (0 GitHub Actions runs on performance-tests.yml; no local PHP/MySQL backend). All 300 PERF cases remain Not Executed.

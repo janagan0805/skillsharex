@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import sys
 import zipfile
@@ -31,6 +32,7 @@ from cases_security import build_security_cases
 from cases_website import build_website_cases
 
 OUT_PATH = SCRIPT_DIR.parent / "test-cases" / "Complete_Software_Testing_Suite.xlsx"
+EXECUTED_RESULTS_PATH = SCRIPT_DIR.parent / "reports" / "executed_results.json"
 
 SHEET_META = [
     ("Mobile Application Testing", "MOB", build_mobile_cases),
@@ -345,20 +347,42 @@ def build_dashboard_xml(datasets: list[tuple[str, list[dict]]], sst: SharedStrin
                  + "".join(f'<c r="{col_letter(c)}2" s="{S_SUBTITLE}"/>' for c in range(1, 11)) + '</row>')
     parts.append('<row r="3" ht="10" customHeight="1"/>')
 
-    # Compute exact initial counts for cached values
+    # Compute exact current counts for cached values
+    def _counts(rows: list[dict]) -> dict[str, int]:
+        c = {"Passed": 0, "Failed": 0, "Blocked": 0, "In Progress": 0, "Not Executed": 0}
+        for r in rows:
+            st = r["Execution Status"]
+            if st in c:
+                c[st] += 1
+        c["Executed"] = c["Passed"] + c["Failed"] + c["Blocked"] + c["In Progress"]
+        return c
+
+    sheet_counts = [_counts(rows) for _, rows in datasets]
     total_cases = sum(len(d) for _, d in datasets)
+    total_exec = sum(c["Executed"] for c in sheet_counts)
+    total_pass = sum(c["Passed"] for c in sheet_counts)
+    total_fail = sum(c["Failed"] for c in sheet_counts)
+    total_blk = sum(c["Blocked"] for c in sheet_counts)
+    total_inp = sum(c["In Progress"] for c in sheet_counts)
+    total_not = sum(c["Not Executed"] for c in sheet_counts)
+    total_comp = (total_exec / total_cases) if total_cases else 0.0
+    total_ppct = (total_pass / total_exec) if total_exec else 0.0
     total_auto = sum(1 for _, d in datasets for r in d if r["Automation Status"] == "Automated")
     total_semi = sum(1 for _, d in datasets for r in d if r["Automation Status"] == "Semi-Automated")
     total_manual = sum(1 for _, d in datasets for r in d if r["Automation Status"] == "Manual")
 
+    def _bar(pct: float) -> str:
+        filled = round(pct * 12)
+        return ("█" * filled) + ("░" * (12 - filled))
+
     # KPI Cards Row 4-5 (using merged cells across pairs)
     kpis = [
         ("A", "B", "TOTAL TEST CASES", "B14", total_cases, S_KPI_VAL),
-        ("C", "D", "EXECUTED", "C14", 0, S_KPI_VAL),
-        ("E", "F", "PASSED", "D14", 0, S_KPI_VAL),
-        ("G", "H", "FAILED", "E14", 0, S_KPI_VAL),
-        ("I", "I", "NOT EXECUTED", "H14", total_cases, S_KPI_VAL),
-        ("J", "K", "PASS % (EXECUTED)", "J14", 0.0, S_KPI_PCT),
+        ("C", "D", "EXECUTED", "C14", total_exec, S_KPI_VAL),
+        ("E", "F", "PASSED", "D14", total_pass, S_KPI_VAL),
+        ("G", "H", "FAILED", "E14", total_fail, S_KPI_VAL),
+        ("I", "I", "NOT EXECUTED", "H14", total_not, S_KPI_VAL),
+        ("J", "K", "PASS % (EXECUTED)", "J14", total_ppct, S_KPI_PCT),
     ]
     r4 = []
     r5 = []
@@ -386,6 +410,9 @@ def build_dashboard_xml(datasets: list[tuple[str, list[dict]]], sst: SharedStrin
     for idx, (sname, rows) in enumerate(datasets):
         rn = 10 + idx
         n = len(rows)
+        sc = sheet_counts[idx]
+        comp = sc["Executed"] / n if n else 0.0
+        ppct = sc["Passed"] / sc["Executed"] if sc["Executed"] else 0.0
         q = f"'{sname}'"
         f_tot = f"COUNTA({q}!A2:A{n+1})"
         f_pass = f'COUNTIF({q}!K2:K{n+1},"Passed")'
@@ -400,15 +427,15 @@ def build_dashboard_xml(datasets: list[tuple[str, list[dict]]], sst: SharedStrin
         row_xml = (
             _s_cell(f"A{rn}", sst.add(sname), S_TD)
             + _f_cell(f"B{rn}", f_tot, n, S_TD_NUM)
-            + _f_cell(f"C{rn}", f_exec, 0, S_TD_NUM)
-            + _f_cell(f"D{rn}", f_pass, 0, S_TD_NUM)
-            + _f_cell(f"E{rn}", f_fail, 0, S_TD_NUM)
-            + _f_cell(f"F{rn}", f_blk, 0, S_TD_NUM)
-            + _f_cell(f"G{rn}", f_inp, 0, S_TD_NUM)
-            + _f_cell(f"H{rn}", f_not, n, S_TD_NUM)
-            + _f_cell(f"I{rn}", f_comp, 0.0, S_TD_PCT)
-            + _f_cell(f"J{rn}", f_ppct, 0.0, S_TD_PCT)
-            + _f_cell(f"K{rn}", f_bar, "░░░░░░░░░░░░", S_PROG, is_str=True)
+            + _f_cell(f"C{rn}", f_exec, sc["Executed"], S_TD_NUM)
+            + _f_cell(f"D{rn}", f_pass, sc["Passed"], S_TD_NUM)
+            + _f_cell(f"E{rn}", f_fail, sc["Failed"], S_TD_NUM)
+            + _f_cell(f"F{rn}", f_blk, sc["Blocked"], S_TD_NUM)
+            + _f_cell(f"G{rn}", f_inp, sc["In Progress"], S_TD_NUM)
+            + _f_cell(f"H{rn}", f_not, sc["Not Executed"], S_TD_NUM)
+            + _f_cell(f"I{rn}", f_comp, round(comp, 6), S_TD_PCT)
+            + _f_cell(f"J{rn}", f_ppct, round(ppct, 6), S_TD_PCT)
+            + _f_cell(f"K{rn}", f_bar, _bar(comp), S_PROG, is_str=True)
         )
         parts.append(f'<row r="{rn}" ht="22" customHeight="1">{row_xml}</row>')
 
@@ -416,15 +443,15 @@ def build_dashboard_xml(datasets: list[tuple[str, list[dict]]], sst: SharedStrin
     trow = (
         _s_cell("A14", sst.add("TOTAL SUITE"), S_TOTAL_TXT)
         + _f_cell("B14", "SUM(B10:B13)", total_cases, S_TOTAL_NUM)
-        + _f_cell("C14", "SUM(C10:C13)", 0, S_TOTAL_NUM)
-        + _f_cell("D14", "SUM(D10:D13)", 0, S_TOTAL_NUM)
-        + _f_cell("E14", "SUM(E10:E13)", 0, S_TOTAL_NUM)
-        + _f_cell("F14", "SUM(F10:F13)", 0, S_TOTAL_NUM)
-        + _f_cell("G14", "SUM(G10:G13)", 0, S_TOTAL_NUM)
-        + _f_cell("H14", "SUM(H10:H13)", total_cases, S_TOTAL_NUM)
-        + _f_cell("I14", "IF(B14=0,0,C14/B14)", 0.0, S_TOTAL_PCT)
-        + _f_cell("J14", "IF(C14=0,0,D14/C14)", 0.0, S_TOTAL_PCT)
-        + _f_cell("K14", 'REPT("█",ROUND(I14*12,0))&REPT("░",12-ROUND(I14*12,0))', "░░░░░░░░░░░░", S_PROG, is_str=True)
+        + _f_cell("C14", "SUM(C10:C13)", total_exec, S_TOTAL_NUM)
+        + _f_cell("D14", "SUM(D10:D13)", total_pass, S_TOTAL_NUM)
+        + _f_cell("E14", "SUM(E10:E13)", total_fail, S_TOTAL_NUM)
+        + _f_cell("F14", "SUM(F10:F13)", total_blk, S_TOTAL_NUM)
+        + _f_cell("G14", "SUM(G10:G13)", total_inp, S_TOTAL_NUM)
+        + _f_cell("H14", "SUM(H10:H13)", total_not, S_TOTAL_NUM)
+        + _f_cell("I14", "IF(B14=0,0,C14/B14)", round(total_comp, 6), S_TOTAL_PCT)
+        + _f_cell("J14", "IF(C14=0,0,D14/C14)", round(total_ppct, 6), S_TOTAL_PCT)
+        + _f_cell("K14", 'REPT("█",ROUND(I14*12,0))&REPT("░",12-ROUND(I14*12,0))', _bar(total_comp), S_PROG, is_str=True)
     )
     parts.append(f'<row r="14" ht="24" customHeight="1">{trow}</row>')
     parts.append('<row r="15" ht="12" customHeight="1"/>')
@@ -663,18 +690,44 @@ def write_workbook(datasets: list[tuple[str, list[dict]]], out_path: Path) -> No
             zf.writestr(f"xl/worksheets/sheet{i}.xml", xml.encode("utf-8"))
 
 
+def apply_executed_results(datasets: list[tuple[str, list[dict]]], results_path: Path) -> int:
+    if not results_path.exists():
+        return 0
+    payload = json.loads(results_path.read_text(encoding="utf-8"))
+    results = payload.get("results", {})
+    allowed = {"Not Executed", "Passed", "Failed", "Blocked", "In Progress", "Skipped"}
+    applied = 0
+    for _, rows in datasets:
+        for r in rows:
+            entry = results.get(r["Test Case ID"])
+            if not entry:
+                continue
+            status = entry.get("status", "Not Executed")
+            if status not in allowed:
+                raise ValueError(f"Invalid status '{status}' for {r['Test Case ID']}")
+            r["Execution Status"] = status
+            r["Actual Result"] = entry.get("actual", "")
+            if entry.get("evidence"):
+                r["Evidence Reference"] = entry["evidence"]
+            if entry.get("remarks"):
+                r["Remarks"] = entry["remarks"]
+            applied += 1
+    return applied
+
+
 def main() -> None:
     datasets = [(name, builder()) for name, _, builder in SHEET_META]
     verify_uniqueness(datasets)
+    applied = apply_executed_results(datasets, EXECUTED_RESULTS_PATH)
     write_workbook(datasets, OUT_PATH)
     size_kb = os.path.getsize(OUT_PATH) / 1024
-    print(f"SUCCESS: Wrote {OUT_PATH} ({size_kb:.1f} KB)")
+    print(f"SUCCESS: Wrote {OUT_PATH} ({size_kb:.1f} KB) | Real executed overrides applied: {applied}")
     for name, rows in datasets:
-        auto = sum(1 for r in rows if r["Automation Status"] == "Automated")
-        semi = sum(1 for r in rows if r["Automation Status"] == "Semi-Automated")
-        man = sum(1 for r in rows if r["Automation Status"] == "Manual")
-        print(f"  - {name}: {len(rows)} cases (Automated={auto}, Semi={semi}, Manual={man})")
-    print("  - Summary Dashboard: live formulas, KPIs, progress bars")
+        p = sum(1 for r in rows if r["Execution Status"] == "Passed")
+        f = sum(1 for r in rows if r["Execution Status"] == "Failed")
+        ne = sum(1 for r in rows if r["Execution Status"] == "Not Executed")
+        print(f"  - {name}: {len(rows)} cases (Passed={p}, Failed={f}, Not Executed={ne})")
+    print("  - Summary Dashboard: live formulas + synced cached values")
 
 
 if __name__ == "__main__":
