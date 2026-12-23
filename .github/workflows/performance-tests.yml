@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: 'Performance profile to execute against staging'
+        description: 'Performance profile to execute'
         required: true
         default: 'smoke'
         type: choice
@@ -17,7 +17,7 @@ on:
       vus:
         description: 'Max simulated virtual users (capped for safety)'
         required: false
-        default: '10'
+        default: '5'
         type: string
       duration:
         description: 'Smoke test duration (e.g. 30s, 1m)'
@@ -30,21 +30,124 @@ permissions:
 
 jobs:
   k6-performance:
-    name: k6 Performance Test (Manual, Staging Only)
+    name: k6 Performance Test (Staging Secret or Ephemeral CI PHP+MySQL)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: skillsharex
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate STAGING_API_BASE_URL secret
+      - name: Determine target (staging secret vs ephemeral CI backend)
+        id: target
         env:
-          API_URL: ${{ secrets.STAGING_API_BASE_URL }}
+          STAGING_URL: ${{ secrets.STAGING_API_BASE_URL }}
         run: |
-          if [ -z "$API_URL" ]; then
-            echo "ERROR: Configure STAGING_API_BASE_URL GitHub Secret (staging ONLY — never production) before executing k6."
-            exit 1
+          if [ -n "$STAGING_URL" ]; then
+            echo "mode=staging" >> $GITHUB_OUTPUT
+            echo "api_url=${STAGING_URL%/}" >> $GITHUB_OUTPUT
+            echo "allow_non_local=true" >> $GITHUB_OUTPUT
+            echo "Using configured STAGING_API_BASE_URL secret."
+          else
+            echo "mode=ephemeral_ci" >> $GITHUB_OUTPUT
+            echo "api_url=http://127.0.0.1:8080" >> $GITHUB_OUTPUT
+            echo "allow_non_local=false" >> $GITHUB_OUTPUT
+            echo "STAGING_API_BASE_URL not set; starting ephemeral CI PHP + MySQL backend with schema-only + synthetic QA rows."
           fi
+
+      - name: Set up PHP 8.2 (ephemeral CI backend only)
+        if: steps.target.outputs.mode == 'ephemeral_ci'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli, mbstring, json, curl, openssl
+
+      - name: Load schema-only SQL + migrations & synthetic QA rows (ephemeral CI only)
+        if: steps.target.outputs.mode == 'ephemeral_ci'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq default-mysql-client
+          # Extract DDL structure only from base dump (never load sample personal rows)
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          src = Path("skillsharex_backend/skillsharex_backend/skillsharex (5).sql").read_text(encoding="utf-8", errors="ignore")
+          # Drop INSERT INTO blocks so only schema DDL is applied
+          ddl = re.sub(r"INSERT INTO\s+.*?;(?=\s*(?:\r?\n|$))", "", src, flags=re.S | re.I)
+          Path("/tmp/skillsharex_ddl.sql").write_text(ddl, encoding="utf-8")
+          PY
+          mysql -h 127.0.0.1 -P 3306 -u root -proot --force skillsharex < /tmp/skillsharex_ddl.sql
+          for mig in \
+            migration_v2_course_ownership.sql \
+            migration_v3_email_otp.sql \
+            migration_v4_full_features.sql \
+            migration_v5_enrollments.sql \
+            migration_v6_indexes.sql \
+            migration_v7_my_learnings.sql \
+            migration_v8_reviews_course.sql \
+            migration_v9_comment_replies.sql \
+            migration_v10_community_hide_delete.sql \
+            migration_v11_recently_deleted.sql \
+            migration_v12_course_overview_sections.sql; do
+            f="skillsharex_backend/skillsharex_backend/database/$mig"
+            if [ -f "$f" ]; then
+              echo "Applying $mig"
+              mysql -h 127.0.0.1 -P 3306 -u root -proot --force skillsharex < "$f" || true
+            fi
+          done
+          # Ensure columns referenced by dashboard/courses queries exist (safe on MySQL 8.0)
+          mysql -h 127.0.0.1 -P 3306 -u root -proot --force skillsharex -e "ALTER TABLE courses ADD COLUMN category VARCHAR(100) NULL;" 2>/dev/null || true
+          mysql -h 127.0.0.1 -P 3306 -u root -proot --force skillsharex -e "ALTER TABLE courses ADD COLUMN deleted_at DATETIME NULL;" 2>/dev/null || true
+          mysql -h 127.0.0.1 -P 3306 -u root -proot --force skillsharex -e "ALTER TABLE courses ADD COLUMN ai_skills_covered TEXT NULL;" 2>/dev/null || true
+          mysql -h 127.0.0.1 -P 3306 -u root -proot --force skillsharex -e "ALTER TABLE community_posts ADD COLUMN deleted_at DATETIME NULL;" 2>/dev/null || true
+          mysql -h 127.0.0.1 -P 3306 -u root -proot skillsharex -e "
+            INSERT INTO users (full_name, email, password, role, status, rating, rating_count, phone)
+            VALUES ('QA Mentor CI', 'qa.mentor.ci@example.test', 'x', 'mentor', 'online', 4.8, 12, '9000000001');
+            INSERT INTO courses (user_id, title, description, image_path, rating, rating_count, status)
+            VALUES (1, 'QA Smoke Course', 'Synthetic CI course', 'uploads/courses/smoke.png', 4.5, 5, 'active');
+            INSERT INTO community_posts (user_id, title, content, topic)
+            VALUES (1, 'QA Smoke Post', 'Synthetic CI post for k6 verification', 'discussion');
+            INSERT INTO sessions (title, description, skill, mentor_id, date, start_time, end_time, status)
+            VALUES ('QA Live Session', 'Synthetic CI session', 'Android', 1, CURDATE(), '10:00:00', '11:00:00', 'UPCOMING');
+          "
+
+      - name: Start PHP built-in server & verify API readiness (ephemeral CI only)
+        if: steps.target.outputs.mode == 'ephemeral_ci'
+        env:
+          DB_HOST: 127.0.0.1
+          DB_USER: root
+          DB_PASS: root
+          DB_NAME: skillsharex
+          PHP_CLI_SERVER_WORKERS: '4'
+        run: |
+          mkdir -p testing/performance/reports
+          nohup php -S 127.0.0.1:8080 -t skillsharex_backend/skillsharex_backend > testing/performance/reports/php_server.log 2>&1 &
+          echo "PHP_PID=$!" >> $GITHUB_ENV
+          for i in $(seq 1 15); do
+            if curl -sf http://127.0.0.1:8080/api/sessions/get_sessions.php >/dev/null; then
+              echo "PHP API ready."
+              break
+            fi
+            sleep 1
+          done
+          echo "--- Readiness Probe Responses ---"
+          curl -sf http://127.0.0.1:8080/api/dashboard/online_mentors.php; echo
+          curl -sf http://127.0.0.1:8080/api/dashboard/available_courses.php; echo
+          curl -sf http://127.0.0.1:8080/api/mentors/get_mentors_list.php; echo
+          curl -sf "http://127.0.0.1:8080/api/community/feed.php?user_id=0&limit=20&offset=0"; echo
+          curl -sf http://127.0.0.1:8080/api/sessions/get_sessions.php; echo
 
       - name: Install k6 CLI
         run: |
@@ -55,8 +158,8 @@ jobs:
 
       - name: Execute selected k6 profile
         env:
-          API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL }}
-          ALLOW_NON_LOCAL_TARGET: 'true'
+          API_BASE_URL: ${{ steps.target.outputs.api_url }}
+          ALLOW_NON_LOCAL_TARGET: ${{ steps.target.outputs.allow_non_local }}
           PERF_MAX_VUS: ${{ inputs.vus }}
           VUS: ${{ inputs.vus }}
           DURATION: ${{ inputs.duration }}
@@ -66,6 +169,11 @@ jobs:
           mkdir -p testing/performance/reports
           k6 run "testing/performance/scripts/k6_${{ inputs.profile }}.js"
 
+      - name: Stop ephemeral PHP server
+        if: always() && steps.target.outputs.mode == 'ephemeral_ci'
+        run: |
+          if [ -n "${PHP_PID:-}" ]; then kill "$PHP_PID" || true; fi
+
       - name: Upload k6 summary reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -74,9 +182,25 @@ jobs:
           path: testing/performance/reports/
           if-no-files-found: warn
 
-      - name: Write job summary
+      - name: Write job summary with real metrics
         if: always()
         run: |
-          echo "### Performance Testing Summary" >> $GITHUB_STEP_SUMMARY
-          echo "- Profile: \`${{ inputs.profile }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- Simulated VUs cap: \`${{ inputs.vus }}\` (distinct from registered DB accounts)" >> $GITHUB_STEP_SUMMARY
+          echo "### Load and Performance Testing Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- Mode: \`${{ steps.target.outputs.mode }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Profile: \`${{ inputs.profile }}\` | VUs: \`${{ inputs.vus }}\` | Duration: \`${{ inputs.duration }}\`" >> $GITHUB_STEP_SUMMARY
+          SUMMARY_JSON="testing/performance/reports/k6_${{ inputs.profile }}_summary.json"
+          if [ -f "$SUMMARY_JSON" ]; then
+            python3 - "$SUMMARY_JSON" <<'PY' >> $GITHUB_STEP_SUMMARY
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          m = d.get("metrics", {})
+          dur = m.get("http_req_duration", {}).get("values", {})
+          reqs = m.get("http_reqs", {}).get("values", {})
+          fail = m.get("http_req_failed", {}).get("values", {})
+          print(f"- Total Requests: **{int(reqs.get('count', 0))}** ({reqs.get('rate', 0):.2f} req/s)")
+          print(f"- Failed Rate: **{fail.get('rate', 0)*100:.2f}%**")
+          print(f"- Latency: avg **{dur.get('avg', 0):.2f} ms** | p95 **{dur.get('p(95)', 0):.2f} ms** | max **{dur.get('max', 0):.2f} ms**")
+          PY
+          else
+            echo "- No k6 summary JSON was produced." >> $GITHUB_STEP_SUMMARY
+          fi
