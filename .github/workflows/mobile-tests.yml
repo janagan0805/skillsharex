@@ -80,9 +80,12 @@ jobs:
         working-directory: skillsharex
         run: |
           chmod +x gradlew
+          if [ ! -f gradle.properties ]; then
+            printf "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\nkotlin.code.style=official\n" > gradle.properties
+          fi
           mkdir -p ../testing/mobile/reports
           set -o pipefail
-          ./gradlew testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee ../testing/mobile/reports/gradle_unit_test.log
+          ./gradlew testDebugUnitTest --no-daemon --stacktrace -Pandroid.useAndroidX=true -Pandroid.nonTransitiveRClass=true 2>&1 | tee ../testing/mobile/reports/gradle_unit_test.log
 
       - name: Upload Android unit test reports & logs
         if: always()
@@ -136,7 +139,10 @@ jobs:
         working-directory: skillsharex
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          if [ ! -f gradle.properties ]; then
+            printf "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\nkotlin.code.style=official\n" > gradle.properties
+          fi
+          ./gradlew assembleDebug --no-daemon -Pandroid.useAndroidX=true -Pandroid.nonTransitiveRClass=true
           test -f app/build/outputs/apk/debug/app-debug.apk
           ls -lh app/build/outputs/apk/debug/app-debug.apk
 
