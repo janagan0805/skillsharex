@@ -15,20 +15,20 @@ on:
   workflow_dispatch:
     inputs:
       run_emulator_appium:
-        description: 'Run Appium UI suite on Android Emulator (slow, builds debug APK)'
+        description: 'Run Appium UI suite on Android Emulator (API 34)'
         required: false
-        default: 'false'
+        default: 'true'
         type: choice
         options:
-          - 'false'
           - 'true'
+          - 'false'
 
 permissions:
   contents: read
 
 jobs:
   android-unit-and-python-checks:
-    name: Android Unit Tests & Appium Suite Validation
+    name: Android Unit Tests, APK Check & Appium Suite Validation
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -40,21 +40,40 @@ jobs:
           python-version: '3.12'
 
       - name: Install mobile test runner dependencies
-        run: python -m pip install --upgrade pip pytest
+        run: python -m pip install --upgrade pip -r testing/mobile/requirements.txt
 
       - name: Verify Appium Python syntax & pytest discovery
         run: |
           python -m py_compile testing/mobile/config/appium_config.py testing/mobile/pages/*.py testing/mobile/tests/*.py
           pytest testing/mobile/tests --collect-only -q
 
-      - name: Set up JDK 17 for Android Gradle unit tests
+      - name: Set up JDK 17 for Android Gradle
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK & accept licenses
-        uses: android-actions/setup-android@v3
+      - name: Verify preinstalled Android SDK & ensure API 34 platform/build-tools
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Using SDK_ROOT=$SDK_ROOT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> $GITHUB_ENV
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "ERROR: Android SDK not found at $SDK_ROOT"
+            exit 1
+          fi
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          fi
+          echo "Using sdkmanager=${SDKMANAGER:-NOT_FOUND}"
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            [ -d "$SDK_ROOT/platforms/android-34" ] || "$SDKMANAGER" "platforms;android-34"
+            [ -d "$SDK_ROOT/build-tools/34.0.0" ] || "$SDKMANAGER" "build-tools;34.0.0"
+          fi
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
 
       - name: Run existing Android JVM unit tests (ExampleUnitTest & JsonUsersParserTest)
         id: gradle_unit
@@ -82,48 +101,62 @@ jobs:
           echo "### Mobile Automated Testing Summary" >> $GITHUB_STEP_SUMMARY
           echo "- Python Appium syntax & pytest discovery: executed" >> $GITHUB_STEP_SUMMARY
           echo "- Android JVM unit tests (\`testDebugUnitTest\`): ${{ steps.gradle_unit.outcome }}" >> $GITHUB_STEP_SUMMARY
-          echo "- Appium UI emulator run requires manual \`workflow_dispatch\` with \`run_emulator_appium=true\`." >> $GITHUB_STEP_SUMMARY
           if [ "${{ steps.gradle_unit.outcome }}" = "failure" ] && [ -f testing/mobile/reports/gradle_unit_test.log ]; then
             echo "" >> $GITHUB_STEP_SUMMARY
-            echo "#### Gradle Failure Tail" >> $GITHUB_STEP_SUMMARY
+            echo "#### Gradle Failure Details" >> $GITHUB_STEP_SUMMARY
             echo '```text' >> $GITHUB_STEP_SUMMARY
-            grep -n -A 15 -E "FAILURE:|What went wrong:|e: file:|FAILED" testing/mobile/reports/gradle_unit_test.log | head -n 60 >> $GITHUB_STEP_SUMMARY || tail -n 60 testing/mobile/reports/gradle_unit_test.log >> $GITHUB_STEP_SUMMARY
+            grep -n -A 12 -E "FAILURE:|What went wrong:|e: file:|FAILED|Caused by:" testing/mobile/reports/gradle_unit_test.log | head -n 80 >> $GITHUB_STEP_SUMMARY || tail -n 80 testing/mobile/reports/gradle_unit_test.log >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           fi
 
   appium-emulator-tests:
-    name: Appium Android Emulator UI Tests (Manual)
+    name: Appium Android Emulator UI Tests (Manual Dispatch)
     if: github.event_name == 'workflow_dispatch' && inputs.run_emulator_appium == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Enable KVM group perms (hardware acceleration)
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Build Debug APK
+      - name: Build Debug APK & verify output
         working-directory: skillsharex
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+          test -f app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Set up Python & Appium dependencies
+      - name: Set up Python 3.12 & Appium dependencies
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Install Appium Python client & Node Appium CLI
+      - name: Set up Node.js 20 & Appium UiAutomator2
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Appium Python client & Appium CLI driver
         run: |
-          python -m pip install -r testing/mobile/requirements.txt
+          python -m pip install --upgrade pip -r testing/mobile/requirements.txt
           npm install -g appium
           appium driver install uiautomator2
 
-      - name: Run Appium tests on Android Emulator (API 34)
+      - name: Run Appium UI suite on Android Emulator (API 34)
         uses: reactivecircus/android-emulator-runner@v2
         env:
           API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL || 'http://10.0.2.2/skillsharex_backend' }}
@@ -131,16 +164,37 @@ jobs:
           QA_LEARNER_EMAIL: ${{ secrets.QA_LEARNER_EMAIL || 'qa.learner1@example.test' }}
           QA_LEARNER_PASSWORD: ${{ secrets.QA_LEARNER_PASSWORD || '' }}
           ANDROID_APP_PATH: skillsharex/app/build/outputs/apk/debug/app-debug.apk
+          ANDROID_APP_PACKAGE: com.example.skillsharex
+          ANDROID_APP_ACTIVITY: .MainActivity
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
+          profile: pixel_6
           script: |
+            mkdir -p testing/mobile/reports
             appium --port 4723 --log testing/mobile/reports/appium.log &
-            sleep 8
-            pytest testing/mobile/tests -m "requires_device" --html=testing/mobile/reports/appium_report.html --self-contained-html --junitxml=testing/mobile/reports/appium_junit.xml || true
+            APPIUM_PID=$!
+            for i in $(seq 1 30); do
+              if curl -sf http://127.0.0.1:4723/status >/dev/null; then
+                echo "Appium server ready."
+                break
+              fi
+              sleep 2
+            done
+            adb install -r skillsharex/app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -c
+            set +e
+            pytest testing/mobile/tests -m "requires_device" \
+              --html=testing/mobile/reports/appium_report.html \
+              --self-contained-html \
+              --junitxml=testing/mobile/reports/appium_junit.xml
+            PYTEST_EXIT=$?
+            adb logcat -d -t 500 > testing/mobile/reports/logcat.txt || true
+            kill $APPIUM_PID || true
+            exit $PYTEST_EXIT
 
-      - name: Upload Appium test artifacts
+      - name: Upload Appium reports, screenshots & logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
