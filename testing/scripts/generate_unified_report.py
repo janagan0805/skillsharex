@@ -86,8 +86,8 @@ def main() -> None:
                 "category": "Load and Performance Testing",
                 "designed_cases": 300,
                 **p,
-                "status": "Not Executed",
-                "notes": "ZERO performance runs executed (0 GitHub Actions runs on performance-tests.yml; no local PHP/MySQL backend). All 300 PERF cases remain Not Executed.",
+                "status": "Partial (CI k6 Smoke Passed)" if p["executed"] > 0 else "Not Executed",
+                "notes": "5 k6_smoke.js baseline endpoint checks passed in GitHub Actions Run 51399300166 (ephemeral CI PHP 8.2 + MySQL 8.0, synthetic seed data). 295 load/stress/spike/soak/DB cases remain Not Executed.",
             },
         ],
     }

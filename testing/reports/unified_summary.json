@@ -1,11 +1,11 @@
 {
-  "generated_utc": "2026-12-23T17:22:45Z",
+  "generated_utc": "2026-12-23T17:56:03Z",
   "workbook": "testing/test-cases/Complete_Software_Testing_Suite.xlsx",
   "total_designed_test_cases": 1200,
-  "total_executed": 60,
-  "total_passed": 42,
+  "total_executed": 65,
+  "total_passed": 47,
   "total_failed": 18,
-  "total_not_executed": 1140,
+  "total_not_executed": 1135,
   "categories": [
     {
       "category": "Mobile Application Testing",
@@ -54,14 +54,14 @@
     {
       "category": "Load and Performance Testing",
       "designed_cases": 300,
-      "passed": 0,
+      "passed": 5,
       "failed": 0,
       "blocked": 0,
       "in_progress": 0,
-      "not_executed": 300,
-      "executed": 0,
-      "status": "Not Executed",
-      "notes": "ZERO performance runs executed (0 GitHub Actions runs on performance-tests.yml; no local PHP/MySQL backend). All 300 PERF cases remain Not Executed."
+      "not_executed": 295,
+      "executed": 5,
+      "status": "Partial (CI k6 Smoke Passed)",
+      "notes": "5 k6_smoke.js baseline endpoint checks passed in GitHub Actions Run 51399300166 (ephemeral CI PHP 8.2 + MySQL 8.0, synthetic seed data). 295 load/stress/spike/soak/DB cases remain Not Executed."
     }
   ]
 }
