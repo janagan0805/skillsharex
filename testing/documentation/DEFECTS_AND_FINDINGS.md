@@ -10,7 +10,7 @@ All findings below were identified via **read-only static inspection** of the re
 
 | ID | Category / CWE | Location | Evidence | Recommended Remediation |
 |---|---|---|---|---|
-| **FIND-000** | Hardcoded API Secret Committed to Git (OWASP A02/M1, CWE-798) | `skillsharex/gradle.properties:25` | `OPENROUTER_API_KEY=sk-or-v1-43d5***REDACTED***` (present in commit `42c4ebb`, already pushed to `origin/main`) | **Rotate/revoke this OpenRouter API key immediately.** Remove it from `gradle.properties`, move LLM calls to a server-side proxy (like the PHP backend), or load from untracked `local.properties`/CI secret. Purge from Git history if repository is public. |
+| **FIND-000** | Hardcoded API Secret in Local `gradle.properties` (OWASP A02/M1, CWE-798) | `skillsharex/gradle.properties:25` | `OPENROUTER_API_KEY=sk-or-v1-43d5***REDACTED***` (present locally; **excluded from Git** by `skillsharex/.gitignore:15`, so not pushed to `origin/main`) | Move `OPENROUTER_API_KEY` out of `gradle.properties` (proxy LLM calls via the PHP backend or load from CI secret / untracked `local.properties`). Rotate if ever shared outside this machine. |
 
 ---
 
