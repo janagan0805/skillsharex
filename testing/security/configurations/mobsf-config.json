@@ -1,0 +1,16 @@
+{
+  "project": "SkillShare X Android",
+  "package_name": "com.example.skillsharex",
+  "mobsf_url_env": "MOBSF_URL",
+  "mobsf_api_key_env": "MOBSF_API_KEY",
+  "apk_path": "skillsharex/app/build/outputs/apk/debug/app-debug.apk",
+  "report_output": "testing/security/reports/mobsf_report.json",
+  "fail_below_security_score": 60,
+  "focus_checks": [
+    "network_security_config.xml cleartextTrafficPermitted",
+    "AndroidManifest.xml allowBackup & permissions",
+    "Hardcoded IP / URL strings",
+    "BuildConfig embedded API keys",
+    "Exported components & PendingIntent flags"
+  ]
+}

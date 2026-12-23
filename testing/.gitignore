@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.env
+*.log
+node_modules/
+mobile/reports/*.png
+mobile/reports/*.html
+mobile/reports/*.xml
+website/reports/html/
+website/reports/*.json
+website/reports/*.xml
+website/test-results/
+performance/reports/*.json
+performance/reports/*.jtl

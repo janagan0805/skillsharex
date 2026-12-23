@@ -1,0 +1,82 @@
+name: Load and Performance Testing
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Performance profile to execute against staging'
+        required: true
+        default: 'smoke'
+        type: choice
+        options:
+          - smoke
+          - load
+          - auth_workflow
+          - spike
+          - stress
+      vus:
+        description: 'Max simulated virtual users (capped for safety)'
+        required: false
+        default: '10'
+        type: string
+      duration:
+        description: 'Smoke test duration (e.g. 30s, 1m)'
+        required: false
+        default: '30s'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  k6-performance:
+    name: k6 Performance Test (Manual, Staging Only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate STAGING_API_BASE_URL secret
+        env:
+          API_URL: ${{ secrets.STAGING_API_BASE_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "ERROR: Configure STAGING_API_BASE_URL GitHub Secret (staging ONLY — never production) before executing k6."
+            exit 1
+          fi
+
+      - name: Install k6 CLI
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update && sudo apt-get install -y k6
+
+      - name: Execute selected k6 profile
+        env:
+          API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL }}
+          ALLOW_NON_LOCAL_TARGET: 'true'
+          PERF_MAX_VUS: ${{ inputs.vus }}
+          VUS: ${{ inputs.vus }}
+          DURATION: ${{ inputs.duration }}
+          QA_LEARNER_EMAIL: ${{ secrets.QA_LEARNER_EMAIL || '' }}
+          QA_LEARNER_PASSWORD: ${{ secrets.QA_LEARNER_PASSWORD || '' }}
+        run: |
+          mkdir -p testing/performance/reports
+          k6 run "testing/performance/scripts/k6_${{ inputs.profile }}.js"
+
+      - name: Upload k6 summary reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-k6-reports
+          path: testing/performance/reports/
+          if-no-files-found: warn
+
+      - name: Write job summary
+        if: always()
+        run: |
+          echo "### Performance Testing Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- Profile: \`${{ inputs.profile }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Simulated VUs cap: \`${{ inputs.vus }}\` (distinct from registered DB accounts)" >> $GITHUB_STEP_SUMMARY

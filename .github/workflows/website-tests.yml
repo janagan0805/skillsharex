@@ -1,0 +1,125 @@
+name: Website Automated Testing
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Skillsharex web/web-app/**'
+      - 'testing/website/**'
+      - '.github/workflows/website-tests.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Skillsharex web/web-app/**'
+      - 'testing/website/**'
+  workflow_dispatch:
+    inputs:
+      browser:
+        description: 'Playwright browser project'
+        required: false
+        default: 'chromium'
+        type: choice
+        options:
+          - chromium
+          - firefox
+          - webkit
+          - mobile-chrome
+
+permissions:
+  contents: read
+
+jobs:
+  web-typecheck-and-build:
+    name: Web App Typecheck & Production Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 'Skillsharex web/web-app'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: 'Skillsharex web/web-app/package-lock.json'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Upload built dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-app-dist
+          path: 'Skillsharex web/web-app/dist'
+          retention-days: 7
+
+  playwright-e2e:
+    name: Playwright E2E Suite
+    needs: web-typecheck-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Download built web dist
+        uses: actions/download-artifact@v4
+        with:
+          name: web-app-dist
+          path: 'Skillsharex web/web-app/dist'
+
+      - name: Install Playwright test dependencies
+        working-directory: testing/website
+        run: |
+          npm install
+          npm run typecheck
+          npx playwright install --with-deps ${{ inputs.browser || 'chromium' }}
+
+      - name: Verify Playwright test discovery
+        working-directory: testing/website
+        run: npx playwright test --list --project=${{ inputs.browser || 'chromium' }}
+
+      - name: Serve built SPA and execute Playwright suite
+        env:
+          WEB_BASE_URL: http://127.0.0.1:4173
+          QA_LEARNER_EMAIL: ${{ secrets.QA_LEARNER_EMAIL || 'qa.learner1@example.test' }}
+          QA_LEARNER_PASSWORD: ${{ secrets.QA_LEARNER_PASSWORD || '' }}
+        run: |
+          npx --yes serve "Skillsharex web/web-app/dist" -s -l 4173 &
+          SERVER_PID=$!
+          sleep 3
+          cd testing/website
+          npx playwright test --project=${{ inputs.browser || 'chromium' }}
+          TEST_EXIT=$?
+          kill $SERVER_PID || true
+          exit $TEST_EXIT
+
+      - name: Upload Playwright reports & screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-playwright-reports
+          path: testing/website/reports/
+          if-no-files-found: warn
+
+      - name: Write job summary
+        if: always()
+        run: |
+          echo "### Website Playwright Testing Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- Target: built React/Vite SPA served locally on \`http://127.0.0.1:4173\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Browser: \`${{ inputs.browser || 'chromium' }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Note: Live backend API tests require staging API connectivity." >> $GITHUB_STEP_SUMMARY

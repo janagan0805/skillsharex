@@ -1,0 +1,18 @@
+skips: []
+exclude_dirs:
+  - .git
+  - reports
+  - node_modules
+  - vendor
+tests:
+  - B105
+  - B106
+  - B107
+  - B110
+  - B301
+  - B303
+  - B307
+  - B310
+  - B501
+  - B602
+  - B608

@@ -1,0 +1,23 @@
+{
+  "_comment": "Synthetic community posts for SkillShare X QA testing.",
+  "posts": [
+    {
+      "key": "discussion_basic",
+      "title": "QA Discussion: Best Compose Testing Practices",
+      "content": "Sharing notes on Semantics trees and Espresso ComposeTestRule assertions.",
+      "topic": "discussion"
+    },
+    {
+      "key": "question_help",
+      "title": "QA Question: Vite proxy setup for local PHP backend?",
+      "content": "How do you configure VITE_PROXY_TARGET with XAMPP Apache?",
+      "topic": "question"
+    },
+    {
+      "key": "long_content",
+      "title": "QA Boundary: Long Community Post",
+      "content": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Repeated content to verify layout wrapping, truncation, and DB column limits in feed and detail views.",
+      "topic": "discussion"
+    }
+  ]
+}

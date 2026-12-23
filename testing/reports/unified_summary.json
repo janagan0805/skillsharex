@@ -1,0 +1,43 @@
+{
+  "generated_utc": "2026-12-23T15:43:04Z",
+  "workbook": "testing/test-cases/Complete_Software_Testing_Suite.xlsx",
+  "total_designed_test_cases": 1200,
+  "categories": [
+    {
+      "category": "Mobile Application Testing",
+      "designed_cases": 300,
+      "executed_runtime": false,
+      "status": "Not Executed",
+      "notes": "Requires Android SDK/emulator + debug APK + Appium server (not installed on current host)."
+    },
+    {
+      "category": "Website Testing",
+      "designed_cases": 300,
+      "executed_runtime": false,
+      "status": "Not Executed",
+      "notes": "Requires Node.js/npm + Playwright browsers + Vite build (not installed on current host)."
+    },
+    {
+      "category": "Security Testing",
+      "designed_cases": 300,
+      "executed_runtime": true,
+      "status": "Static Audit Executed",
+      "files_scanned": 291,
+      "findings": 33,
+      "severity_summary": {
+        "Critical": 1,
+        "High": 4,
+        "Medium": 28,
+        "Low": 0
+      },
+      "notes": "Read-only static audit executed; dynamic ZAP/Semgrep/Trivy/MobSF require external CLIs or staging URL."
+    },
+    {
+      "category": "Load and Performance Testing",
+      "designed_cases": 300,
+      "executed_runtime": false,
+      "status": "Not Executed",
+      "notes": "Requires k6/Locust/JMeter and running local/staging PHP + MySQL backend (not running on current host)."
+    }
+  ]
+}

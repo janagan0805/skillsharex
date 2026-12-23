@@ -1,0 +1,22 @@
+{
+  "name": "skillsharex-web-e2e-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Isolated Playwright E2E, Accessibility, Responsive, and Browser Security Suite for SkillShare X Web App",
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:auth": "playwright test tests/auth.spec.ts",
+    "test:nav": "playwright test tests/navigation.spec.ts",
+    "test:security": "playwright test tests/security_a11y_ux.spec.ts",
+    "test:chromium": "playwright test --project=chromium",
+    "test:list": "playwright test --list",
+    "typecheck": "tsc --noEmit",
+    "report": "playwright show-report reports/html"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

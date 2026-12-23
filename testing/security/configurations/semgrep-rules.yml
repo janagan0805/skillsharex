@@ -1,0 +1,42 @@
+rules:
+  - id: skillsharex-php-wildcard-cors
+    patterns:
+      - pattern-regex: "Access-Control-Allow-Origin:\\s*\\*"
+    message: "Wildcard CORS header allows any origin; restrict to an env-configured allowlist (FIND-005)."
+    languages: [php]
+    severity: WARNING
+
+  - id: skillsharex-php-display-errors
+    patterns:
+      - pattern-regex: "ini_set\\s*\\(\\s*['\"]display_errors['\"]\\s*,\\s*['\"]?1['\"]?\\s*\\)"
+    message: "display_errors enabled in API script may expose sensitive stack traces (FIND-004)."
+    languages: [php]
+    severity: ERROR
+
+  - id: skillsharex-php-raw-db-error
+    patterns:
+      - pattern-regex: "(\\$conn->(connect_error|error)|mysqli_error\\s*\\()"
+    message: "Avoid returning raw MySQL error strings directly in JSON responses (FIND-006)."
+    languages: [php]
+    severity: WARNING
+
+  - id: skillsharex-react-dangerously-set-inner-html
+    patterns:
+      - pattern-regex: "dangerouslySetInnerHTML"
+    message: "Review raw HTML rendering in React to prevent DOM XSS."
+    languages: [typescript, javascript]
+    severity: ERROR
+
+  - id: skillsharex-android-cleartext
+    patterns:
+      - pattern-regex: "cleartextTrafficPermitted\\s*=\\s*\"true\""
+    message: "Global cleartext HTTP permitted in Android network config (FIND-002)."
+    languages: [xml]
+    severity: ERROR
+
+  - id: skillsharex-android-allow-backup
+    patterns:
+      - pattern-regex: "android:allowBackup\\s*=\\s*\"true\""
+    message: "Android allowBackup enabled; exclude sensitive session preferences or disable (FIND-009)."
+    languages: [xml]
+    severity: WARNING

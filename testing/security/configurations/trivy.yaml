@@ -1,0 +1,17 @@
+severity:
+  - HIGH
+  - CRITICAL
+scan:
+  scanners:
+    - vuln
+    - secret
+    - misconfig
+  skip-dirs:
+    - .git
+    - Skillsharex web/web-app/node_modules
+    - skillsharex/build
+    - skillsharex/.gradle
+    - skillsharex_backend/skillsharex_backend/vendor
+    - testing/security/reports
+exit-code: 0
+format: json

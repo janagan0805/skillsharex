@@ -1,0 +1,15 @@
+{
+  "assumptions": [
+    "Simulated virtual users (VUs) represent concurrent HTTP clients, NOT distinct registered DB accounts.",
+    "All active load tests must run ONLY against local XAMPP/Docker or explicitly authorized staging hosts.",
+    "Performance profiles start at 1-5 VUs and ramp gradually with hard caps to avoid accidental DoS."
+  ],
+  "profiles": [
+    {"name": "smoke", "script": "scripts/k6_smoke.js", "max_vus": 5, "duration": "30s", "p95_ms_sla": 500, "max_error_rate": 0.01},
+    {"name": "load", "script": "scripts/k6_load.js", "max_vus": 50, "duration": "145s", "p95_ms_sla": 1200, "max_error_rate": 0.02},
+    {"name": "auth_workflow", "script": "scripts/k6_auth_workflow.js", "max_vus": 10, "duration": "60s", "p95_ms_sla": 900, "max_error_rate": 0.02},
+    {"name": "spike", "script": "scripts/k6_spike.js", "max_vus": 40, "duration": "90s", "p95_ms_sla": 1500, "max_error_rate": 0.05},
+    {"name": "stress", "script": "scripts/k6_stress.js", "max_vus": 75, "duration": "140s", "p95_ms_sla": 2000, "max_error_rate": 0.05},
+    {"name": "soak", "script": "scripts/k6_soak.js", "max_vus": 10, "duration": "15m", "p95_ms_sla": 800, "max_error_rate": 0.01}
+  ]
+}

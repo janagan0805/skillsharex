@@ -1,0 +1,5 @@
+category,designed_cases,status,notes
+Mobile Application Testing,300,Not Executed,Requires Android SDK/emulator + debug APK + Appium server (not installed on current host).
+Website Testing,300,Not Executed,Requires Node.js/npm + Playwright browsers + Vite build (not installed on current host).
+Security Testing,300,Static Audit Executed,Read-only static audit executed; dynamic ZAP/Semgrep/Trivy/MobSF require external CLIs or staging URL.
+Load and Performance Testing,300,Not Executed,Requires k6/Locust/JMeter and running local/staging PHP + MySQL backend (not running on current host).

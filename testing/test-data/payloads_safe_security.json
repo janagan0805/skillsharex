@@ -1,0 +1,41 @@
+{
+  "_comment": "Non-destructive benign probe payloads for authorized local/staging testing ONLY.",
+  "sql_probes": [
+    "' OR '1'='1",
+    "1' AND 1=2 -- ",
+    "1 UNION SELECT NULL--"
+  ],
+  "xss_probes": [
+    "<script>alert('qa')</script>",
+    "\"><img src=x onerror=alert('qa')>",
+    "javascript:void(0)"
+  ],
+  "path_traversal_probes": [
+    "../../.env",
+    "../../../etc/passwd",
+    "..\\..\\config\\db.php"
+  ],
+  "invalid_ids": [
+    "",
+    "-1",
+    "0",
+    "999999999",
+    "abc",
+    "1.5",
+    "null"
+  ],
+  "invalid_emails": [
+    "",
+    "plainaddress",
+    "@missinglocal.com",
+    "user@",
+    "user name@example.com"
+  ],
+  "invalid_otps": [
+    "",
+    "123",
+    "abcdef",
+    "000000",
+    "1234567"
+  ]
+}
