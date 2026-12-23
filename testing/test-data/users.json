@@ -1,0 +1,50 @@
+{
+  "_comment": "Synthetic test users ONLY — do not use real customer data or production credentials.",
+  "users": [
+    {
+      "key": "learner_primary",
+      "full_name": "QA Learner One",
+      "email": "qa.learner1@example.test",
+      "password": "REPLACE_WITH_ENV_TEST_PASSWORD",
+      "phone": "9000000001",
+      "role": "learner",
+      "interests": ["Kotlin", "UI/UX Design"]
+    },
+    {
+      "key": "learner_secondary",
+      "full_name": "QA Learner Two",
+      "email": "qa.learner2@example.test",
+      "password": "REPLACE_WITH_ENV_TEST_PASSWORD",
+      "phone": "9000000002",
+      "role": "learner",
+      "interests": ["React", "TypeScript"]
+    },
+    {
+      "key": "mentor_primary",
+      "full_name": "QA Mentor One",
+      "email": "qa.mentor1@example.test",
+      "password": "REPLACE_WITH_ENV_TEST_PASSWORD",
+      "phone": "9000000003",
+      "role": "mentor",
+      "skills": ["Android", "Jetpack Compose", "PHP"]
+    },
+    {
+      "key": "mentor_secondary",
+      "full_name": "QA Mentor Two",
+      "email": "qa.mentor2@example.test",
+      "password": "REPLACE_WITH_ENV_TEST_PASSWORD",
+      "phone": "9000000004",
+      "role": "mentor",
+      "skills": ["React", "Tailwind CSS", "MySQL"]
+    },
+    {
+      "key": "unverified_user",
+      "full_name": "QA Unverified User",
+      "email": "qa.unverified@example.test",
+      "password": "REPLACE_WITH_ENV_TEST_PASSWORD",
+      "phone": "9000000005",
+      "role": "learner",
+      "email_verified": 0
+    }
+  ]
+}

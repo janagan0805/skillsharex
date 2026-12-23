@@ -1,0 +1,33 @@
+{
+  "_comment": "Synthetic course records for SkillShare X QA testing.",
+  "courses": [
+    {
+      "key": "valid_active",
+      "title": "QA Android Compose Fundamentals",
+      "category": "Mobile Development",
+      "description": "Synthetic course covering Jetpack Compose state, navigation, and testing basics.",
+      "status": "active"
+    },
+    {
+      "key": "valid_inactive",
+      "title": "QA Draft Course Inactive",
+      "category": "Web Development",
+      "description": "Inactive draft course used to verify inactive filtering and activation transitions.",
+      "status": "inactive"
+    },
+    {
+      "key": "unicode_course",
+      "title": "QA Multilingual — Diseño & テスト",
+      "category": "Design",
+      "description": "Validates UTF-8 / utf8mb4 storage and rendering across PHP, MySQL, Android, and Web.",
+      "status": "inactive"
+    },
+    {
+      "key": "xss_probe_title",
+      "title": "<script>window.__qa_xss=1</script> Benign Test",
+      "category": "Security QA",
+      "description": "Safe marker payload to verify output encoding in UI and API responses.",
+      "status": "inactive"
+    }
+  ]
+}

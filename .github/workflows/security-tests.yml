@@ -1,0 +1,126 @@
+name: Security and Vulnerability Testing
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'skillsharex/**'
+      - 'Skillsharex web/web-app/src/**'
+      - 'skillsharex_backend/**'
+      - 'testing/security/**'
+      - '.github/workflows/security-tests.yml'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_heavy_scans:
+        description: 'Run Semgrep & Trivy deep SAST/SCA/secret scans'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+      run_zap_baseline:
+        description: 'Run OWASP ZAP baseline scan against STAGING_WEB_URL secret'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: read
+
+jobs:
+  static-security-audit:
+    name: Safe Static Security Audit (Push/PR)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run read-only SkillShare X static security scanner
+        run: python testing/security/scanners/static_security_audit.py
+
+      - name: Run Python syntax check on security & framework scripts
+        run: python testing/scripts/validate_framework.py
+
+      - name: Upload static security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-static-reports
+          path: testing/security/reports/
+          if-no-files-found: warn
+
+      - name: Write job summary
+        if: always()
+        run: |
+          echo "### Static Security Audit Summary" >> $GITHUB_STEP_SUMMARY
+          python -c "import json; d=json.load(open('testing/security/reports/static_security_report.json')); print(f\"- Files scanned: {d['files_scanned']}\\n- Total findings: {d['total_findings']}\\n- Severity: {d['severity_summary']}\")" >> $GITHUB_STEP_SUMMARY
+
+  semgrep-and-trivy:
+    name: Deep SAST & SCA Scans (Manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.run_heavy_scans == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Semgrep
+        run: python -m pip install semgrep
+
+      - name: Run Semgrep custom SkillShare X rules
+        run: |
+          mkdir -p testing/security/reports
+          semgrep --config testing/security/configurations/semgrep-rules.yml --json -o testing/security/reports/semgrep.json . || true
+
+      - name: Run Trivy filesystem vulnerability & secret scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: json
+          output: testing/security/reports/trivy.json
+          severity: HIGH,CRITICAL
+          skip-dirs: 'Skillsharex web/web-app/node_modules,skillsharex_backend/skillsharex_backend/vendor'
+
+      - name: Upload Semgrep & Trivy artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-deep-scan-reports
+          path: testing/security/reports/
+          if-no-files-found: warn
+
+  zap-baseline-staging:
+    name: OWASP ZAP Baseline Scan (Manual, Staging Only)
+    if: github.event_name == 'workflow_dispatch' && inputs.run_zap_baseline == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify STAGING_WEB_URL secret is configured
+        env:
+          TARGET: ${{ secrets.STAGING_WEB_URL }}
+        run: |
+          if [ -z "$TARGET" ]; then
+            echo "ERROR: Configure GitHub Secret STAGING_WEB_URL before running ZAP baseline scan."
+            exit 1
+          fi
+
+      - name: Run OWASP ZAP baseline scan
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: ${{ secrets.STAGING_WEB_URL }}
+          rules_file_name: testing/security/configurations/zap-baseline.conf
+          allow_issue_writing: false
+          fail_action: false
