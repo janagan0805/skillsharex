@@ -1,0 +1,97 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: 84 77 202;
+  --color-on-primary: 255 255 255;
+  --color-primary-container: 233 231 255;
+  --color-on-primary-container: 31 27 82;
+  --color-secondary: 110 95 224;
+  --color-secondary-container: 240 238 255;
+  --color-on-secondary-container: 43 35 110;
+  --color-bg: 246 245 252;
+  --color-surface: 255 255 255;
+  --color-surface-variant: 236 238 245;
+  --color-on-surface: 17 24 39;
+  --color-on-surface-variant: 82 91 108;
+  --color-outline: 156 163 175;
+  --color-outline-variant: 226 229 236;
+  --color-error: 220 38 38;
+  --color-error-container: 254 226 226;
+  --color-on-error-container: 127 29 29;
+}
+
+.dark {
+  --color-primary: 157 150 255;
+  --color-on-primary: 22 19 59;
+  --color-primary-container: 45 42 110;
+  --color-on-primary-container: 236 235 255;
+  --color-secondary: 129 140 248;
+  --color-secondary-container: 37 40 74;
+  --color-on-secondary-container: 224 226 255;
+  --color-bg: 15 17 32;
+  --color-surface: 26 29 51;
+  --color-surface-variant: 36 40 66;
+  --color-on-surface: 241 245 249;
+  --color-on-surface-variant: 183 192 209;
+  --color-outline: 71 78 115;
+  --color-outline-variant: 50 55 89;
+  --color-error: 248 113 113;
+  --color-error-container: 76 29 36;
+  --color-on-error-container: 254 202 202;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: rgb(var(--color-bg));
+    color: rgb(var(--color-on-surface));
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  * {
+    border-color: rgb(var(--color-outline-variant));
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl bg-app-surface border border-app-border shadow-card dark:shadow-card-dark;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#544DCA] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#4640b3] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-gradient {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-app-border bg-app-surface px-4 py-2.5 text-sm font-semibold text-app-fg transition hover:bg-app-surface-variant active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .input-field {
+    @apply w-full rounded-xl border border-app-border bg-app-surface px-3.5 py-2.5 text-sm text-app-fg placeholder:text-app-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--color-outline-variant));
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--color-outline));
+}
