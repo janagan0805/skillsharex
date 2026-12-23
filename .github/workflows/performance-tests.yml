@@ -78,14 +78,14 @@ jobs:
       - name: Load schema-only SQL + migrations & synthetic QA rows (ephemeral CI only)
         if: steps.target.outputs.mode == 'ephemeral_ci'
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq default-mysql-client
+          command -v mysql >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq default-mysql-client)
           # Extract DDL structure only from base dump (never load sample personal rows)
           python3 - <<'PY'
           from pathlib import Path
           import re
           src = Path("skillsharex_backend/skillsharex_backend/skillsharex (5).sql").read_text(encoding="utf-8", errors="ignore")
-          # Drop INSERT INTO blocks so only schema DDL is applied
           ddl = re.sub(r"INSERT INTO\s+.*?;(?=\s*(?:\r?\n|$))", "", src, flags=re.S | re.I)
+          ddl = re.sub(r",?\s*AUTO_INCREMENT\s*=\s*\d+", "", ddl, flags=re.I)
           Path("/tmp/skillsharex_ddl.sql").write_text(ddl, encoding="utf-8")
           PY
           mysql -h 127.0.0.1 -P 3306 -u root -proot --force skillsharex < /tmp/skillsharex_ddl.sql
@@ -112,15 +112,16 @@ jobs:
           mysql -h 127.0.0.1 -P 3306 -u root -proot --force skillsharex -e "ALTER TABLE courses ADD COLUMN deleted_at DATETIME NULL;" 2>/dev/null || true
           mysql -h 127.0.0.1 -P 3306 -u root -proot --force skillsharex -e "ALTER TABLE courses ADD COLUMN ai_skills_covered TEXT NULL;" 2>/dev/null || true
           mysql -h 127.0.0.1 -P 3306 -u root -proot --force skillsharex -e "ALTER TABLE community_posts ADD COLUMN deleted_at DATETIME NULL;" 2>/dev/null || true
+          # Explicit id=1 guarantees FK references match cleanly
           mysql -h 127.0.0.1 -P 3306 -u root -proot skillsharex -e "
-            INSERT INTO users (full_name, email, password, role, status, rating, rating_count, phone)
-            VALUES ('QA Mentor CI', 'qa.mentor.ci@example.test', 'x', 'mentor', 'online', 4.8, 12, '9000000001');
-            INSERT INTO courses (user_id, title, description, image_path, rating, rating_count, status)
-            VALUES (1, 'QA Smoke Course', 'Synthetic CI course', 'uploads/courses/smoke.png', 4.5, 5, 'active');
-            INSERT INTO community_posts (user_id, title, content, topic)
-            VALUES (1, 'QA Smoke Post', 'Synthetic CI post for k6 verification', 'discussion');
-            INSERT INTO sessions (title, description, skill, mentor_id, date, start_time, end_time, status)
-            VALUES ('QA Live Session', 'Synthetic CI session', 'Android', 1, CURDATE(), '10:00:00', '11:00:00', 'UPCOMING');
+            INSERT INTO users (id, full_name, email, password, role, status, rating, rating_count, phone)
+            VALUES (1, 'QA Mentor CI', 'qa.mentor.ci@example.test', 'x', 'mentor', 'online', 4.8, 12, '9000000001');
+            INSERT INTO courses (id, user_id, title, description, image_path, rating, rating_count, status)
+            VALUES (1, 1, 'QA Smoke Course', 'Synthetic CI course', 'uploads/courses/smoke.png', 4.5, 5, 'active');
+            INSERT INTO community_posts (id, user_id, title, content, topic)
+            VALUES (1, 1, 'QA Smoke Post', 'Synthetic CI post for k6 verification', 'discussion');
+            INSERT INTO sessions (id, title, description, skill, mentor_id, date, start_time, end_time, status)
+            VALUES (1, 'QA Live Session', 'Synthetic CI session', 'Android', 1, CURDATE(), '10:00:00', '11:00:00', 'UPCOMING');
           "
 
       - name: Start PHP built-in server & verify API readiness (ephemeral CI only)
