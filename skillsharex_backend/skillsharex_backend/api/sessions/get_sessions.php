@@ -4,7 +4,11 @@
 header("Content-Type: application/json");
 
 // 1. Include Database Connection
-require_once '../../config/db.php';
+require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../config/auth.php';
+
+// Phase 3 Batch 5: OPT_AUTH — public session schedule catalog (contains zero learner PII).
+getAuthenticatedUser($conn);
 
 // 2. Prepare SQL Query
 // JOIN sessions with users to get mentor details
@@ -55,9 +59,10 @@ if ($result) {
     ]);
 
 } else {
+    error_log("get_sessions.php query failed: " . $conn->error);
     echo json_encode([
         "status" => false,
-        "message" => "Failed to fetch sessions: " . $conn->error,
+        "message" => "Failed to fetch sessions.",
         "data" => null
     ]);
 }

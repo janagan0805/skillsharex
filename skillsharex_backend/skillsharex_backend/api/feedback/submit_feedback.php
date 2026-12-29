@@ -1,6 +1,7 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -8,15 +9,19 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+// Phase 3 Batch 4: Mandatory server-side authentication + CSRF (SELF scope).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
+
 $input = json_decode(file_get_contents("php://input"), true);
 if (!is_array($input)) $input = $_POST;
 
-$userId = isset($input['user_id']) && is_numeric($input['user_id']) && (int) $input['user_id'] > 0
-    ? (int) $input['user_id'] : null;
+$userId = requireSelfOrForbidden($authUser, $input['user_id'] ?? null, 'user_id');
 $subject = trim((string) ($input['subject'] ?? ''));
 $message = trim((string) ($input['message'] ?? ''));
 
 if ($subject === '' || $message === '') {
+    http_response_code(400);
     echo json_encode(["success" => false, "message" => "Subject and feedback message are required"]);
     exit;
 }

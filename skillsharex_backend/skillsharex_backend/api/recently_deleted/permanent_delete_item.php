@@ -1,6 +1,7 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -8,19 +9,23 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+// Phase 3 Batch 3: Mandatory server-side authentication + CSRF (OWNER scope).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
+
 $input = json_decode(file_get_contents("php://input"), true);
 if (!is_array($input)) {
     $input = $_POST;
 }
 
-$userId = isset($input['user_id']) && is_numeric($input['user_id']) ? (int) $input['user_id'] : 0;
+$userId = requireSelfOrForbidden($authUser, $input['user_id'] ?? null, 'user_id');
 $itemType = isset($input['item_type']) ? strtolower(trim((string) $input['item_type'])) : '';
 $itemId = isset($input['item_id']) && is_numeric($input['item_id']) ? (int) $input['item_id'] : 0;
 $courseType = isset($input['course_type']) ? strtolower(trim((string) $input['course_type'])) : '';
 
-if ($userId <= 0 || $itemId <= 0 || !in_array($itemType, ['post', 'course'], true)) {
+if ($itemId <= 0 || !in_array($itemType, ['post', 'course'], true)) {
     http_response_code(400);
-    echo json_encode(["success" => false, "message" => "Valid user_id, item_type ('post' or 'course'), and item_id are required"]);
+    echo json_encode(["success" => false, "message" => "Valid item_type ('post' or 'course') and item_id are required"]);
     exit;
 }
 

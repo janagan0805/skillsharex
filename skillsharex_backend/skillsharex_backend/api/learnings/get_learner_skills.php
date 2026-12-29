@@ -1,14 +1,11 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 
-$rawUserId = $_GET['user_id'] ?? null;
-if ($rawUserId === null || !is_numeric($rawUserId) || (int) $rawUserId <= 0) {
-    echo json_encode(["success" => false, "message" => "Valid user_id is required", "data" => []]);
-    exit;
-}
-
-$userId = (int) $rawUserId;
+// Phase 3 Batch 2: Mandatory server-side authentication (SELF scope).
+$authUser = requireAuth($conn);
+$userId = requireSelfOrForbidden($authUser, $_GET['user_id'] ?? null, 'user_id');
 
 // Aggregate verified skill progress strictly across unique (learner_id, course_id, skill_name) rows
 // using weighted sum (SUM completed_topics / SUM total_topics * 100) so no activity is double-counted.

@@ -1,6 +1,8 @@
 <?php
 ini_set('display_errors', '0');
 header("Content-Type: application/json; charset=utf-8");
+require_once __DIR__ . '/../../config/cors.php';
+applySkillShareXCors(['POST', 'OPTIONS']);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -11,6 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/response.php';
 require_once __DIR__ . '/../../config/mailer.php';
+require_once __DIR__ . '/../../config/auth.php';
 
 $data = $_POST;
 if (empty($data)) {
@@ -51,6 +54,17 @@ $stmt->bind_param("ss", $hashedPassword, $email);
 
 if ($stmt->execute() && $stmt->affected_rows >= 0) {
     $stmt->close();
+    // Phase 1: Revoke all active tokens for this user on password change/reset
+    $uidStmt = $conn->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+    if ($uidStmt) {
+        $uidStmt->bind_param("s", $email);
+        $uidStmt->execute();
+        if ($uRow = $uidStmt->get_result()->fetch_assoc()) {
+            revokeAllUserTokens($conn, (int) $uRow['id']);
+        }
+        $uidStmt->close();
+    }
+    clearAuthCookie();
     sendResponse(true, "Password updated successfully");
 } else {
     $stmt->close();

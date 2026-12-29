@@ -2,6 +2,7 @@
 // api/community/feed.php
 
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 
 header('Content-Type: application/json; charset=utf-8');
 ini_set('display_errors', '0');
@@ -17,7 +18,9 @@ if (!isset($conn) || $conn->connect_error) {
 }
 
 try {
-    $current_user_id = isset($_GET['user_id']) ? (int) $_GET['user_id'] : 0;
+    // Phase 3 Batch 3: OPT_AUTH — never trust spoofed ?user_id= for likes/hidden personalization.
+    $authUser = getAuthenticatedUser($conn);
+    $current_user_id = $authUser !== null ? (int) $authUser['id'] : 0;
     $limit = isset($_GET['limit']) ? (int) $_GET['limit'] : 20;
     $offset = isset($_GET['offset']) ? (int) $_GET['offset'] : 0;
 

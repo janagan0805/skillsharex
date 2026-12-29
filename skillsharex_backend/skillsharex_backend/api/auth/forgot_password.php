@@ -63,6 +63,6 @@ try {
 } catch (Exception $e) {
     $errorInfo = isset($mail) && $mail->ErrorInfo !== '' ? $mail->ErrorInfo : $e->getMessage();
     error_log("SkillShareX forgot password mail error: {$errorInfo}");
-    echo json_encode(["status" => "error", "message" => "Message could not be sent. Mailer Error: {$errorInfo}"]);
+    echo json_encode(["status" => "error", "message" => "Could not send reset email. Please try again later."]);
 }
 ?>

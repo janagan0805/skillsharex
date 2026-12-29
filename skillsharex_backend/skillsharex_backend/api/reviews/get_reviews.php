@@ -1,6 +1,10 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
+
+// Phase 3 Batch 5: OPT_AUTH — public review catalog (contains zero email/phone PII).
+getAuthenticatedUser($conn);
 
 $mentorParam = isset($_GET['mentor_id']) && is_numeric($_GET['mentor_id']) ? (int) $_GET['mentor_id'] : 0;
 $userParam = isset($_GET['user_id']) && is_numeric($_GET['user_id']) ? (int) $_GET['user_id'] : 0;

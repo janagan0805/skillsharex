@@ -2,15 +2,18 @@
 ob_start();
 
 header("Content-Type: application/json; charset=utf-8");
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: POST");
-header("Access-Control-Allow-Headers: Content-Type");
+require_once __DIR__ . '/../../config/cors.php';
+applySkillShareXCors(['POST', 'OPTIONS']);
 
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/notifications_helper.php';
 
-function sendCourseUpdateResponse($status, $message) {
+function sendCourseUpdateResponse($status, $message, $httpCode = null) {
     ob_clean();
+    if ($httpCode !== null) {
+        http_response_code($httpCode);
+    }
     echo json_encode([
         "status" => $status,
         "message" => $message
@@ -19,34 +22,41 @@ function sendCourseUpdateResponse($status, $message) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    sendCourseUpdateResponse(false, "Invalid request method");
+    sendCourseUpdateResponse(false, "Invalid request method", 405);
 }
 
+// Phase 3 Batch 2: Mandatory server-side authentication + CSRF (OWNER scope).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
+
 $courseId = isset($_POST['course_id']) && is_numeric($_POST['course_id']) ? (int) $_POST['course_id'] : 0;
-$userId   = isset($_POST['user_id']) && is_numeric($_POST['user_id']) ? (int) $_POST['user_id'] : 0;
+$userId   = requireSelfOrForbidden($authUser, $_POST['user_id'] ?? null, 'user_id');
 $title    = trim((string) ($_POST['title'] ?? ''));
 $category = isset($_POST['category']) ? trim((string) $_POST['category']) : null;
 $status   = trim((string) ($_POST['status'] ?? ''));
 $description = trim((string) ($_POST['description'] ?? ''));
 
-if ($courseId <= 0 || $userId <= 0 || $title === '' || $status === '') {
-    sendCourseUpdateResponse(false, "Missing required fields");
+if ($courseId <= 0 || $title === '' || $status === '') {
+    sendCourseUpdateResponse(false, "Missing required fields", 400);
 }
 
 $allowedStatuses = ['active', 'inactive'];
 if (!in_array($status, $allowedStatuses, true)) {
-    sendCourseUpdateResponse(false, "Invalid status value");
+    sendCourseUpdateResponse(false, "Invalid status value", 400);
 }
 
-// Fetch existing status & title to detect status changes for targeted notifications
-$prevStmt = $conn->prepare("SELECT title, status FROM courses WHERE id = ? AND user_id = ? AND deleted_at IS NULL LIMIT 1");
-$prevStmt->bind_param("ii", $courseId, $userId);
+// Fetch existing course and explicitly enforce ownership (404 missing vs 403 non-owner)
+$prevStmt = $conn->prepare("SELECT user_id, title, status FROM courses WHERE id = ? AND deleted_at IS NULL LIMIT 1");
+$prevStmt->bind_param("i", $courseId);
 $prevStmt->execute();
 $prevRow = $prevStmt->get_result()->fetch_assoc();
 $prevStmt->close();
 
 if (!$prevRow) {
-    sendCourseUpdateResponse(false, "Course not found or access denied");
+    sendCourseUpdateResponse(false, "Course not found", 404);
+}
+if ((int) $prevRow['user_id'] !== $userId) {
+    sendCourseUpdateResponse(false, "Forbidden: You do not own this course.", 403);
 }
 $prevStatus = $prevRow['status'];
 

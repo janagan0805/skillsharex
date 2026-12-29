@@ -1,9 +1,19 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(["success" => false, "message" => "Only POST method allowed"]);
+    exit;
+}
 require_once __DIR__ . "/../../config/config.php";
+require_once __DIR__ . "/../../config/auth.php";
 require_once __DIR__ . "/../../config/notifications_helper.php";
 
-$user_id = (int) ($_POST['user_id'] ?? 0);
+// Phase 3 Batch 3: Mandatory server-side authentication + CSRF (SELF scope).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
+
+$rawUserId = $_POST['user_id'] ?? null;
 $title = trim((string) ($_POST['title'] ?? ""));
 $content = trim((string) ($_POST['content'] ?? ""));
 $topic = trim((string) ($_POST['topic'] ?? ""));
@@ -11,19 +21,21 @@ $topic = trim((string) ($_POST['topic'] ?? ""));
 if (empty($_POST) && empty($_FILES)) {
     $data = json_decode(file_get_contents("php://input"), true);
     if (is_array($data)) {
-        $user_id = (int) ($data['user_id'] ?? 0);
+        $rawUserId = $data['user_id'] ?? null;
         $title = trim((string) ($data['title'] ?? ""));
         $content = trim((string) ($data['content'] ?? ""));
         $topic = trim((string) ($data['topic'] ?? ""));
     }
 }
 
+$user_id = requireSelfOrForbidden($authUser, $rawUserId, 'user_id');
+
 if (
-    $user_id <= 0 ||
     $title === "" || mb_strlen($title) > 80 ||
     $content === "" || mb_strlen($content) > 500 ||
     $topic === ""
 ) {
+    http_response_code(400);
     echo json_encode(["success" => false, "message" => "Invalid input"]);
     exit;
 }
@@ -45,18 +57,31 @@ $image_path = null;
 if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
     $uploadDir = __DIR__ . '/../../uploads/community/';
     if (!is_dir($uploadDir)) {
-        mkdir($uploadDir, 0777, true);
+        mkdir($uploadDir, 0775, true);
     }
 
+    $tmpPath = $_FILES['image']['tmp_name'];
+    $fileSize = (int) ($_FILES['image']['size'] ?? 0);
     $fileExt = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
     $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+    $allowedMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    $imageInfo = is_string($tmpPath) && $tmpPath !== '' ? @getimagesize($tmpPath) : false;
 
-    if (in_array($fileExt, $allowed, true)) {
+    if (
+        in_array($fileExt, $allowed, true) &&
+        $fileSize > 0 && $fileSize <= 10 * 1024 * 1024 &&
+        $imageInfo !== false && !empty($imageInfo['mime']) &&
+        in_array($imageInfo['mime'], $allowedMimes, true)
+    ) {
         $newFileName = uniqid('post_', true) . '.' . $fileExt;
         $destPath = $uploadDir . $newFileName;
-        if (move_uploaded_file($_FILES['image']['tmp_name'], $destPath)) {
+        if (move_uploaded_file($tmpPath, $destPath)) {
             $image_path = 'uploads/community/' . $newFileName;
         }
+    } else {
+        http_response_code(400);
+        echo json_encode(["success" => false, "message" => "Invalid image file. Allowed: JPEG, PNG, GIF, WebP up to 10 MB."]);
+        exit;
     }
 }
 

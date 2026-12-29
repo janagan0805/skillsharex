@@ -1,6 +1,7 @@
 <?php
 header("Content-Type: application/json");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(["status" => "error", "message" => "Method not allowed"]);
@@ -42,6 +43,19 @@ if ($updStmt->execute()) {
     $delStmt = $conn->prepare("DELETE FROM password_resets WHERE token = ?");
     $delStmt->bind_param("s", $token);
     $delStmt->execute();
+    $delStmt->close();
+
+    // Phase 1: Revoke all active tokens for this user on password reset
+    $uidStmt = $conn->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+    if ($uidStmt) {
+        $uidStmt->bind_param("s", $email);
+        $uidStmt->execute();
+        if ($uRow = $uidStmt->get_result()->fetch_assoc()) {
+            revokeAllUserTokens($conn, (int) $uRow['id']);
+        }
+        $uidStmt->close();
+    }
+    clearAuthCookie();
 
     echo json_encode(["status" => "success", "message" => "Password updated successfully"]);
 } else {

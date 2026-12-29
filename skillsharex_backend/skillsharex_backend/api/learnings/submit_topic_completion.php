@@ -1,25 +1,32 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/learning_helper.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
     echo json_encode(["success" => false, "message" => "POST method required"]);
     exit;
 }
+
+// Phase 3 Batch 2: Mandatory server-side authentication + CSRF (OWNER: enrollee only).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
 
 $input = json_decode(file_get_contents("php://input"), true);
 if (!is_array($input)) {
     $input = $_POST;
 }
 
-$userId = isset($input['user_id']) && is_numeric($input['user_id']) ? (int) $input['user_id'] : 0;
+$userId = requireSelfOrForbidden($authUser, $input['user_id'] ?? null, 'user_id');
 $enrollmentId = isset($input['enrollment_id']) && is_numeric($input['enrollment_id']) ? (int) $input['enrollment_id'] : 0;
 $topicId = isset($input['topic_id']) && is_numeric($input['topic_id']) ? (int) $input['topic_id'] : 0;
 $note = trim((string) ($input['note'] ?? ''));
 
-if ($userId <= 0 || $enrollmentId <= 0 || $topicId <= 0) {
-    echo json_encode(["success" => false, "message" => "Valid user_id, enrollment_id, and topic_id are required"]);
+if ($enrollmentId <= 0 || $topicId <= 0) {
+    http_response_code(400);
+    echo json_encode(["success" => false, "message" => "Valid enrollment_id and topic_id are required"]);
     exit;
 }
 
@@ -28,7 +35,7 @@ $conn->begin_transaction();
 
 try {
     $stmt = $conn->prepare("
-        SELECT e.id AS enrollment_id, e.course_id, e.status AS enrollment_status,
+        SELECT e.id AS enrollment_id, e.user_id AS owner_id, e.course_id, e.status AS enrollment_status,
                c.user_id AS mentor_id, c.title AS course_name,
                u.full_name AS learner_name,
                ct.id AS topic_id, ct.topic_title, ct.prerequisite_topic_id
@@ -36,17 +43,24 @@ try {
         JOIN courses c ON c.id = e.course_id
         JOIN users u ON u.id = e.user_id
         JOIN course_topics ct ON ct.id = ? AND ct.course_id = e.course_id
-        WHERE e.id = ? AND e.user_id = ?
+        WHERE e.id = ?
         LIMIT 1
     ");
-    $stmt->bind_param("iii", $topicId, $enrollmentId, $userId);
+    $stmt->bind_param("ii", $topicId, $enrollmentId);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
     if (!$row) {
         $conn->rollback();
-        echo json_encode(["success" => false, "message" => "Enrollment or topic not found for this user"]);
+        http_response_code(404);
+        echo json_encode(["success" => false, "message" => "Enrollment or topic not found"]);
+        exit;
+    }
+    if ((int) $row['owner_id'] !== $userId) {
+        $conn->rollback();
+        http_response_code(403);
+        echo json_encode(["success" => false, "message" => "Forbidden: You do not own this enrollment."]);
         exit;
     }
 

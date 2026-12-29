@@ -18,8 +18,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/gemini.php';
 require_once __DIR__ . '/../../config/learning_helper.php';
+
+// Phase 3 Batch 4: Mandatory server-side authentication + CSRF BEFORE message/Gemini handling.
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
 
 const MAX_CHAT_MESSAGE_LENGTH = 1000;
 
@@ -64,10 +69,7 @@ if ($messageLength > MAX_CHAT_MESSAGE_LENGTH) {
     exit;
 }
 
-$userId = null;
-if (isset($requestData['user_id']) && is_numeric($requestData['user_id']) && (int) $requestData['user_id'] > 0) {
-    $userId = (int) $requestData['user_id'];
-}
+$userId = requireSelfOrForbidden($authUser, $requestData['user_id'] ?? null, 'user_id');
 
 $languageHint = isset($requestData['language']) && is_string($requestData['language'])
     ? strtolower(trim($requestData['language']))

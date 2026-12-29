@@ -1,24 +1,35 @@
 <?php
-header("Content-Type: application/json");
+header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 
 // Only POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
     die(json_encode(["status" => "error", "message" => "POST required"]));
 }
 
+// Phase 3 Batch 1: Mandatory server-side authentication + CSRF (SELF scope).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
+
 // Get Input
 $data = json_decode(file_get_contents("php://input"), true);
+if (!is_array($data)) {
+    $data = $_POST;
+}
 
-// Assume user is authenticated and we have user_id. 
-// IN REAL APP: Get user_id from Session or Token.
-// FOR DEMO: Expect 'user_id' in body.
-$userId = $data['user_id'] ?? null;
-$skillName = $data['skill_name'] ?? null;
-$type = $data['type'] ?? 'learner'; // 'learner' or 'mentor'
+$userId = requireSelfOrForbidden($authUser, $data['user_id'] ?? null, 'user_id');
+$skillName = isset($data['skill_name']) ? trim((string) $data['skill_name']) : '';
+$type = isset($data['type']) ? trim((string) $data['type']) : 'learner'; // 'learner' or 'mentor'
 
-if (!$userId || !$skillName) {
-    die(json_encode(["status" => "error", "message" => "user_id and skill_name required"]));
+if ($skillName === '') {
+    http_response_code(400);
+    die(json_encode(["status" => "error", "message" => "skill_name required"]));
+}
+if (!in_array($type, ['learner', 'mentor'], true)) {
+    http_response_code(400);
+    die(json_encode(["status" => "error", "message" => "Invalid skill type"]));
 }
 
 // 1. Check if skill exists, if not create it (or error out? Let's find existing first)

@@ -1,6 +1,7 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -8,17 +9,21 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+// Phase 3 Batch 3: Mandatory server-side authentication + CSRF (OWNER scope).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
+
 $input = json_decode(file_get_contents("php://input"), true);
 if (!is_array($input)) {
     $input = $_POST;
 }
 
-$userId = isset($input['user_id']) && is_numeric($input['user_id']) ? (int) $input['user_id'] : 0;
+$userId = requireSelfOrForbidden($authUser, $input['user_id'] ?? null, 'user_id');
 $postId = isset($input['post_id']) && is_numeric($input['post_id']) ? (int) $input['post_id'] : 0;
 
-if ($userId <= 0 || $postId <= 0) {
+if ($postId <= 0) {
     http_response_code(400);
-    echo json_encode(["success" => false, "message" => "Valid user_id and post_id are required"]);
+    echo json_encode(["success" => false, "message" => "Valid post_id is required"]);
     exit;
 }
 

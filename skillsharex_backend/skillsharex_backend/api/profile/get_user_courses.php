@@ -1,6 +1,7 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 
 $rawUserId = $_GET['user_id'] ?? null;
 if ($rawUserId === null || !is_numeric($rawUserId) || (int) $rawUserId <= 0) {
@@ -14,6 +15,11 @@ if ($rawUserId === null || !is_numeric($rawUserId) || (int) $rawUserId <= 0) {
 
 $userId = (int) $rawUserId;
 
+// Phase 3 Batch 1: OPT_AUTH — owner sees full course list; guests/other users see active only.
+$authUser = getAuthenticatedUser($conn);
+$isOwner = ($authUser !== null && (int) $authUser['id'] === $userId);
+$statusFilter = $isOwner ? "" : "AND c.status = 'active'";
+
 $sql = "
 SELECT
     c.id,
@@ -26,6 +32,7 @@ SELECT
     c.status
 FROM courses c
 WHERE c.user_id = ?
+  {$statusFilter}
   AND NOT EXISTS (
       SELECT 1
       FROM user_deleted_courses udc

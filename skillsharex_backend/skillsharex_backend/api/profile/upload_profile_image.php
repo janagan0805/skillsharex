@@ -1,16 +1,10 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type");
+require_once __DIR__ . '/../../config/cors.php';
+applySkillShareXCors(['POST', 'OPTIONS']);
 
 error_reporting(0);
 ini_set('display_errors', '0');
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(204);
-    exit;
-}
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendErrorAndExit("POST request is required.", 405);
@@ -18,6 +12,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 require_once(__DIR__ . "/../../config/config.php");
 require_once(__DIR__ . "/../../config/response.php");
+require_once(__DIR__ . "/../../config/auth.php");
+
+// Phase 3 Batch 1: Mandatory server-side authentication + CSRF (SELF scope).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
 
 function sendErrorAndExit(string $message, int $code = 400): void
 {
@@ -59,11 +58,7 @@ function fixImageOrientation($image, string $filePath)
     return $image;
 }
 
-$rawUserId = $_POST['user_id'] ?? null;
-if ($rawUserId === null || !is_numeric($rawUserId) || (int) $rawUserId <= 0) {
-    sendResponse(false, "Valid User ID is required", null, 400);
-}
-$userId = (int) $rawUserId;
+$userId = requireSelfOrForbidden($authUser, $_POST['user_id'] ?? null, 'user_id');
 
 // Check for uploaded file
 if (!isset($_FILES['image'])) {

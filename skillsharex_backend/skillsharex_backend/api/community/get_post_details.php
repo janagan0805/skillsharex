@@ -1,9 +1,12 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . "/../../config/config.php";
+require_once __DIR__ . "/../../config/auth.php";
 
+// Phase 3 Batch 3: OPT_AUTH — never trust spoofed ?user_id= for likes/hidden personalization.
+$authUser = getAuthenticatedUser($conn);
 $post_id = isset($_GET['post_id']) ? (int) $_GET['post_id'] : 0;
-$user_id = isset($_GET['user_id']) ? (int) $_GET['user_id'] : 0;
+$user_id = $authUser !== null ? (int) $authUser['id'] : 0;
 
 if ($post_id <= 0) {
     echo json_encode(["success" => false, "message" => "Invalid post ID"]);

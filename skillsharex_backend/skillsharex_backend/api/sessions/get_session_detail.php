@@ -4,7 +4,12 @@
 header("Content-Type: application/json");
 
 // 1. Include Database Connection
-require_once '../../config/db.php';
+require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../config/auth.php';
+
+// Phase 3 Batch 5: OPT_AUTH — strip mentor phone PII for unauthenticated callers.
+$authUser = getAuthenticatedUser($conn);
+$isAuthenticated = $authUser !== null;
 
 // 2. Check for session_id
 if (!isset($_GET['session_id'])) {
@@ -56,7 +61,7 @@ if ($stmt->execute()) {
             "status" => $row['status'],
             "mentor" => [
                 "name" => $row['mentor_name'],
-                "phone" => $row['mentor_phone'],
+                "phone" => $isAuthenticated ? $row['mentor_phone'] : null,
                 "image" => $row['mentor_image']
             ]
         ];
@@ -74,9 +79,11 @@ if ($stmt->execute()) {
         ]);
     }
 } else {
+    error_log("get_session_detail.php error: " . $stmt->error);
+    http_response_code(500);
     echo json_encode([
         "status" => false,
-        "message" => "Database error: " . $stmt->error,
+        "message" => "Failed to fetch session detail.",
         "data" => null
     ]);
 }

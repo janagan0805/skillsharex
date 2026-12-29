@@ -1,21 +1,12 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/learning_helper.php';
 
-$rawUserId = $_GET['user_id'] ?? null;
-if ($rawUserId === null || !is_numeric($rawUserId) || (int) $rawUserId <= 0) {
-    echo json_encode([
-        "success" => false,
-        "message" => "Valid user_id is required",
-        "courses" => [],
-        "recent_activities" => [],
-        "pending_approvals_count" => 0
-    ]);
-    exit;
-}
-
-$userId = (int) $rawUserId;
+// Phase 3 Batch 2: Mandatory server-side authentication (SELF scope).
+$authUser = requireAuth($conn);
+$userId = requireSelfOrForbidden($authUser, $_GET['user_id'] ?? null, 'user_id');
 
 $sql = "
     SELECT

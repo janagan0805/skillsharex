@@ -1,8 +1,13 @@
 <?php
 header("Content-Type: application/json");
 
-require_once("../../config/db.php");
-require_once("../../config/response.php");
+require_once __DIR__ . "/../../config/db.php";
+require_once __DIR__ . "/../../config/auth.php";
+require_once __DIR__ . "/../../config/response.php";
+
+// Phase 3 Batch 5: OPT_AUTH — strip phone PII for unauthenticated callers.
+$authUser = getAuthenticatedUser($conn);
+$isAuthenticated = $authUser !== null;
 
 /*
  API: get_profile.php
@@ -39,7 +44,7 @@ if ($row = $result->fetch_assoc()) {
     $data = [
         "id"     => (int)$row["id"],
         "name"   => $row["full_name"],
-        "phone"  => $row["phone"],
+        "phone"  => $isAuthenticated ? $row["phone"] : null,
         "image"  => $row["profile_image"],
         "rating" => (float)$row["rating"],
         "status" => $row["status"]

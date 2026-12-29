@@ -1,25 +1,32 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/learning_helper.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
     echo json_encode(["success" => false, "message" => "POST method required"]);
     exit;
 }
+
+// Phase 3 Batch 2: Mandatory server-side authentication + CSRF (OWNER: assigned course mentor only).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
 
 $input = json_decode(file_get_contents("php://input"), true);
 if (!is_array($input)) {
     $input = $_POST;
 }
 
-$mentorId = isset($input['mentor_id']) && is_numeric($input['mentor_id']) ? (int) $input['mentor_id'] : 0;
+$mentorId = requireSelfOrForbidden($authUser, $input['mentor_id'] ?? null, 'mentor_id');
 $progressId = isset($input['progress_id']) && is_numeric($input['progress_id']) ? (int) $input['progress_id'] : 0;
 $action = strtolower(trim((string) ($input['action'] ?? '')));
 $rejectionReason = trim((string) ($input['rejection_reason'] ?? ''));
 
-if ($mentorId <= 0 || $progressId <= 0 || !in_array($action, ['approve', 'reject'], true)) {
-    echo json_encode(["success" => false, "message" => "Valid mentor_id, progress_id, and action ('approve' or 'reject') are required"]);
+if ($progressId <= 0 || !in_array($action, ['approve', 'reject'], true)) {
+    http_response_code(400);
+    echo json_encode(["success" => false, "message" => "Valid progress_id and action ('approve' or 'reject') are required"]);
     exit;
 }
 

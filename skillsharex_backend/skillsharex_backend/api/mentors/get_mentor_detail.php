@@ -2,7 +2,12 @@
 header("Content-Type: application/json");
 
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/response.php';
+
+// Phase 3 Batch 5: OPT_AUTH — strip phone PII for unauthenticated callers.
+$authUser = getAuthenticatedUser($conn);
+$isAuthenticated = $authUser !== null;
 
 $mentorId = $_GET['mentor_id'] ?? null;
 
@@ -75,7 +80,7 @@ $data = [
     "id" => (int) $row["id"],
     "name" => $row["full_name"],
     "skill" => $primarySkill,
-    "phone" => $row["phone"] !== null ? $row["phone"] : "",
+    "phone" => ($isAuthenticated && $row["phone"] !== null) ? $row["phone"] : "",
     "rating" => $row["rating"] !== null ? (float) $row["rating"] : 0.0,
     "ratingCount" => $row["rating_count"] !== null ? (int) $row["rating_count"] : 0,
     "bio" => $bio,

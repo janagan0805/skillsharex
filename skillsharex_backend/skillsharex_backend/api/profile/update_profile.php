@@ -1,26 +1,42 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
+require_once __DIR__ . '/../../config/validation.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
     die(json_encode(["status" => "error", "message" => "POST required"]));
 }
 
+// Phase 3 Batch 1: Mandatory server-side authentication + CSRF (SELF scope).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
+
 $input = json_decode(file_get_contents("php://input"), true);
-if (!$input) {
+if (!is_array($input)) {
     $input = $_POST;
 }
 
-$rawUserId = $input['user_id'] ?? null;
-if ($rawUserId === null || !is_numeric($rawUserId) || (int) $rawUserId <= 0) {
-    die(json_encode(["status" => "error", "message" => "Valid User ID required"]));
-}
-$userId = (int) $rawUserId;
+$userId = requireSelfOrForbidden($authUser, $input['user_id'] ?? null, 'user_id');
 
 $fullName = isset($input['full_name']) ? trim((string) $input['full_name']) : null;
 $role = isset($input['role']) ? trim((string) $input['role']) : null;
 $phone = isset($input['phone']) ? trim((string) $input['phone']) : null;
-$profileImage = $input['profile_image'] ?? null;
+$profileImagePresent = array_key_exists('profile_image', $input);
+$profileImage = null;
+if ($profileImagePresent) {
+    $imgCheck = validateProfileImagePath(
+        $input['profile_image'],
+        __DIR__ . '/../../uploads/profile',
+        true
+    );
+    if (!$imgCheck['valid']) {
+        http_response_code(400);
+        die(json_encode(["status" => "error", "message" => $imgCheck['error']]));
+    }
+    $profileImage = $imgCheck['value'];
+}
 
 $interestsValue = null;
 if (isset($input['interests'])) {

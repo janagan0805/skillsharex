@@ -1,6 +1,7 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/notifications_helper.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -9,13 +10,17 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+// Phase 3 Batch 4: Mandatory server-side authentication + CSRF (SELF scope via reviewer_id).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
+
 $input = json_decode(file_get_contents("php://input"), true);
 if (!is_array($input)) {
     $input = $_POST;
 }
 
 $mentorId = isset($input['mentor_id']) && is_numeric($input['mentor_id']) ? (int) $input['mentor_id'] : 0;
-$reviewerId = isset($input['reviewer_id']) && is_numeric($input['reviewer_id']) ? (int) $input['reviewer_id'] : 0;
+$reviewerId = requireSelfOrForbidden($authUser, $input['reviewer_id'] ?? null, 'reviewer_id');
 $sessionId = isset($input['session_id']) && is_numeric($input['session_id']) && (int) $input['session_id'] > 0
     ? (int) $input['session_id'] : null;
 $courseId = isset($input['course_id']) && is_numeric($input['course_id']) && (int) $input['course_id'] > 0
@@ -23,8 +28,9 @@ $courseId = isset($input['course_id']) && is_numeric($input['course_id']) && (in
 $rating = isset($input['rating']) && is_numeric($input['rating']) ? (float) $input['rating'] : 0.0;
 $comment = trim((string) ($input['comment'] ?? ''));
 
-if ($mentorId <= 0 || $reviewerId <= 0) {
-    echo json_encode(["success" => false, "message" => "Valid mentor and reviewer IDs are required"]);
+if ($mentorId <= 0) {
+    http_response_code(400);
+    echo json_encode(["success" => false, "message" => "Valid mentor ID is required"]);
     exit;
 }
 

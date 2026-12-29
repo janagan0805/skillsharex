@@ -1,6 +1,7 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/response.php';
 require_once __DIR__ . '/../../config/notifications_helper.php';
 
@@ -8,16 +9,20 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendResponse(false, "POST method required", null, 405);
 }
 
+// Phase 3 Batch 2: Mandatory server-side authentication + CSRF (SELF scope).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
+
 $input = json_decode(file_get_contents("php://input"), true);
 if (!is_array($input)) {
     $input = $_POST;
 }
 
-$userId = isset($input['user_id']) && is_numeric($input['user_id']) ? (int) $input['user_id'] : 0;
+$userId = requireSelfOrForbidden($authUser, $input['user_id'] ?? null, 'user_id');
 $courseId = isset($input['course_id']) && is_numeric($input['course_id']) ? (int) $input['course_id'] : 0;
 
-if ($userId <= 0 || $courseId <= 0) {
-    sendResponse(false, "Valid user_id and course_id are required", null, 400);
+if ($courseId <= 0) {
+    sendResponse(false, "Valid course_id is required", null, 400);
 }
 
 // Verify user exists

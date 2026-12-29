@@ -2,16 +2,19 @@
 ob_start();
 
 header("Content-Type: application/json; charset=utf-8");
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: POST");
-header("Access-Control-Allow-Headers: Content-Type");
+require_once __DIR__ . '/../../config/cors.php';
+applySkillShareXCors(['POST', 'OPTIONS']);
 
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/notifications_helper.php';
 require_once __DIR__ . '/../../config/course_ai_helper.php';
 
-function sendCourseCreateResponse($status, $message, $courseId = null) {
+function sendCourseCreateResponse($status, $message, $courseId = null, $httpCode = null) {
     ob_clean();
+    if ($httpCode !== null) {
+        http_response_code($httpCode);
+    }
     $payload = ["status" => $status, "message" => $message];
     if ($courseId !== null) $payload["course_id"] = $courseId;
     echo json_encode($payload);
@@ -19,17 +22,21 @@ function sendCourseCreateResponse($status, $message, $courseId = null) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    sendCourseCreateResponse(false, "Invalid request method. Only POST is allowed.");
+    sendCourseCreateResponse(false, "Invalid request method. Only POST is allowed.", null, 405);
 }
 
-$userId = $_POST['user_id'] ?? null;
+// Phase 3 Batch 2: Mandatory server-side authentication + CSRF (SELF scope).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
+
+$userId = requireSelfOrForbidden($authUser, $_POST['user_id'] ?? null, 'user_id');
 $title = trim((string) ($_POST['title'] ?? ''));
 $category = trim((string) ($_POST['category'] ?? ''));
 $status = trim((string) ($_POST['status'] ?? ''));
 $description = trim((string) ($_POST['description'] ?? ''));
 
-if (!$userId || $title === '' || $status === '') {
-    sendCourseCreateResponse(false, "Missing required fields: user_id, title, or status.");
+if ($title === '' || $status === '') {
+    sendCourseCreateResponse(false, "Missing required fields: title or status.", null, 400);
 }
 
 $allowedStatuses = ['active', 'inactive'];
@@ -58,9 +65,21 @@ $fileTmpPath = $_FILES['image']['tmp_name'];
 $originalFileName = $_FILES['image']['name'];
 $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp'];
 $fileExtension = strtolower(pathinfo($originalFileName, PATHINFO_EXTENSION));
+$maxBytes = 10 * 1024 * 1024;
+$fileSize = (int) ($_FILES['image']['size'] ?? 0);
 
 if (!in_array($fileExtension, $allowedExtensions, true)) {
     sendCourseCreateResponse(false, "Invalid image format. Allowed: jpg, jpeg, png, webp.");
+}
+
+if ($fileSize <= 0 || $fileSize > $maxBytes) {
+    sendCourseCreateResponse(false, "Image size must be between 1 byte and 10 MB.");
+}
+
+$imageInfo = @getimagesize($fileTmpPath);
+$allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+if ($imageInfo === false || empty($imageInfo['mime']) || !in_array($imageInfo['mime'], $allowedMimes, true)) {
+    sendCourseCreateResponse(false, "Invalid image file. Please select a valid JPEG, PNG, or WebP photo.");
 }
 
 $uploadDir = __DIR__ . '/../../uploads/courses/';

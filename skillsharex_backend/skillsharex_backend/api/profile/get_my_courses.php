@@ -1,16 +1,11 @@
 <?php
-header("Content-Type: application/json");
+header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 
-$userId = $_GET['user_id'] ?? null;
-
-if (!$userId) {
-    echo json_encode([
-        "success" => false,
-        "message" => "User ID is required"
-    ]);
-    exit;
-}
+// Phase 3 Batch 1: Mandatory server-side authentication (SELF scope).
+$authUser = requireAuth($conn);
+$userId = requireSelfOrForbidden($authUser, $_GET['user_id'] ?? null, 'user_id');
 
 $sql = "
 SELECT 

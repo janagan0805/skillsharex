@@ -1,9 +1,12 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 
+// Phase 3 Batch 5: OPT_AUTH — ignore spoofed ?user_id=; exclude caller only from verified token.
+$authUser = getAuthenticatedUser($conn);
 $category = isset($_GET['category']) ? trim((string) $_GET['category']) : '';
-$excludeUserId = isset($_GET['user_id']) && is_numeric($_GET['user_id']) ? (int) $_GET['user_id'] : 0;
+$excludeUserId = $authUser !== null ? (int) $authUser['id'] : 0;
 
 $hasCategory = ($category !== '' && strcasecmp($category, 'All') !== 0);
 $hasExcludeUser = ($excludeUserId > 0);

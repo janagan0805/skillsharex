@@ -1,21 +1,33 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . "/../../config/config.php";
+require_once __DIR__ . "/../../config/auth.php";
 require_once __DIR__ . "/../../config/notifications_helper.php";
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(["success" => false, "message" => "POST method required"]);
+    exit;
+}
+
+// Phase 3 Batch 3: Mandatory server-side authentication + CSRF (SELF scope).
+$authUser = requireAuth($conn);
+requireCsrfForCookieAuth();
 
 $data = json_decode(file_get_contents("php://input"), true);
 if (!is_array($data)) {
     $data = $_POST;
 }
 
-$user_id = (int) ($data['user_id'] ?? 0);
+$user_id = requireSelfOrForbidden($authUser, $data['user_id'] ?? null, 'user_id');
 $post_id = (int) ($data['post_id'] ?? 0);
 $parent_comment_id = isset($data['parent_comment_id']) && is_numeric($data['parent_comment_id']) && (int) $data['parent_comment_id'] > 0
     ? (int) $data['parent_comment_id']
     : null;
 $content = trim((string) ($data['content'] ?? ""));
 
-if ($user_id <= 0 || $post_id <= 0 || $content === "") {
+if ($post_id <= 0 || $content === "") {
+    http_response_code(400);
     echo json_encode(["success" => false, "message" => "Invalid input"]);
     exit;
 }

@@ -1,8 +1,12 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 
-$excludeUserId = isset($_GET['user_id']) && is_numeric($_GET['user_id']) ? (int) $_GET['user_id'] : 0;
+// Phase 3 Batch 5: OPT_AUTH — strip phone PII for unauthenticated callers; ignore spoofed ?user_id=.
+$authUser = getAuthenticatedUser($conn);
+$isAuthenticated = $authUser !== null;
+$excludeUserId = $isAuthenticated ? (int) $authUser['id'] : 0;
 $skillFilter = isset($_GET['skill']) ? trim((string) $_GET['skill']) : '';
 $search = isset($_GET['search']) ? trim((string) $_GET['search']) : '';
 $sort = isset($_GET['sort']) ? strtolower(trim((string) $_GET['sort'])) : 'rating';
@@ -77,7 +81,7 @@ while ($row = $result->fetch_assoc()) {
             "id" => $mentorId,
             "name" => $row['full_name'],
             "status" => $row['status'] ?? "offline",
-            "phone" => $row['phone'],
+            "phone" => $isAuthenticated ? $row['phone'] : null,
             "imageUrl" => $row['profile_image'],
             "rating" => $row['rating'] !== null ? (float) $row['rating'] : 0.0,
             "rating_count" => $row['rating_count'] !== null ? (int) $row['rating_count'] : 0,

@@ -1,8 +1,11 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/response.php';
 require_once __DIR__ . '/../../config/course_ai_helper.php';
+
+$authUser = getAuthenticatedUser($conn);
 
 $courseId = $_GET['course_id'] ?? null;
 $autoGenerate = isset($_GET['auto_generate']) ? ((string) $_GET['auto_generate'] === '1') : true;
@@ -66,8 +69,10 @@ if (!$row) {
 
 $aiData = formatCourseAiRow($row);
 
-// Lazy-generate unique Gemini course details ONCE if not yet stored in MySQL
-if ($autoGenerate && ($row['ai_status'] === 'pending' || ($row['ai_status'] === 'ready' && empty($row['ai_overview'])))) {
+// Phase 3 Batch 2: Gate lazy Gemini AI generation strictly to the authenticated course owner
+// so anonymous callers or non-owners cannot burn Gemini API quota via GET.
+$isCourseOwner = ($authUser !== null && (int) $authUser['id'] === (int) $row['mentor_id']);
+if ($isCourseOwner && $autoGenerate && ($row['ai_status'] === 'pending' || ($row['ai_status'] === 'ready' && empty($row['ai_overview'])))) {
     $gen = generateAndStoreCourseAiDetails($conn, $cid, false);
     if ($gen['ok']) {
         $aiData = $gen['data'];

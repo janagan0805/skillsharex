@@ -1,14 +1,18 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/learning_helper.php';
 
-$userId = isset($_GET['user_id']) && is_numeric($_GET['user_id']) ? (int) $_GET['user_id'] : 0;
+// Phase 3 Batch 2: Mandatory server-side authentication (OWNER: learner OR course mentor).
+$authUser = requireAuth($conn);
+$authId = (int) $authUser['id'];
 $enrollmentId = isset($_GET['enrollment_id']) && is_numeric($_GET['enrollment_id']) ? (int) $_GET['enrollment_id'] : 0;
 $courseIdParam = isset($_GET['course_id']) && is_numeric($_GET['course_id']) ? (int) $_GET['course_id'] : 0;
 
-if ($userId <= 0 || ($enrollmentId <= 0 && $courseIdParam <= 0)) {
-    echo json_encode(["success" => false, "message" => "Valid user_id and enrollment_id (or course_id) are required"]);
+if ($enrollmentId <= 0 && $courseIdParam <= 0) {
+    http_response_code(400);
+    echo json_encode(["success" => false, "message" => "Valid enrollment_id (or course_id) is required"]);
     exit;
 }
 
@@ -34,12 +38,13 @@ if ($enrollmentId > 0) {
         FROM enrollments e
         JOIN courses c ON c.id = e.course_id
         LEFT JOIN users u ON u.id = c.user_id
-        WHERE e.id = ? AND e.user_id = ?
+        WHERE e.id = ?
         LIMIT 1
     ";
     $stmt = $conn->prepare($sql);
-    $stmt->bind_param("ii", $enrollmentId, $userId);
+    $stmt->bind_param("i", $enrollmentId);
 } else {
+    $userId = requireSelfOrForbidden($authUser, $_GET['user_id'] ?? null, 'user_id');
     $sql = "
         SELECT
             e.id AS enrollment_id,
@@ -73,9 +78,18 @@ $row = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
 if (!$row) {
-    echo json_encode(["success" => false, "message" => "Enrollment not found for this user"]);
+    http_response_code(404);
+    echo json_encode(["success" => false, "message" => "Enrollment not found"]);
     exit;
 }
+
+$isParticipant = ((int) $row['learner_id'] === $authId) || ($row['mentor_id'] !== null && (int) $row['mentor_id'] === $authId);
+if (!$isParticipant) {
+    http_response_code(403);
+    echo json_encode(["success" => false, "message" => "Forbidden: You do not have access to this learning record."]);
+    exit;
+}
+$userId = (int) $row['learner_id'];
 
 $eid = (int) $row['enrollment_id'];
 $cid = (int) $row['course_id'];

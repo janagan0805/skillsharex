@@ -1,5 +1,7 @@
 <?php
 header("Content-Type: application/json");
+require_once __DIR__ . '/../../config/cors.php';
+applySkillShareXCors(['POST', 'OPTIONS']);
 
 // Allow only POST requests
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -10,8 +12,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// DB connection
+// DB connection & auth token helper (VULN-001 Phase 1)
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 
 
 // -------------------- INPUT HANDLING (FIX) --------------------
@@ -93,7 +96,11 @@ $update = $conn->prepare("UPDATE users SET status='online' WHERE id=?");
 $update->bind_param("i", $user['id']);
 $update->execute();
 
-echo json_encode([
+// Phase 1: Issue SHA-256-hashed 256-bit opaque token (cookie + Bearer body).
+// Existing status/message/user fields remain 100% unchanged for Android & Web compatibility.
+$issuedToken = issueAuthToken($conn, (int) $user['id'], detectClientType(), true);
+
+$responsePayload = [
     "status" => "success",
     "message" => "Login successful",
     "user" => [
@@ -103,5 +110,12 @@ echo json_encode([
         "role" => $user['role'],
         "profile_image" => $user['profile_image']
     ]
-]);
+];
+if ($issuedToken !== null) {
+    $responsePayload["token"] = $issuedToken;
+    $responsePayload["token_type"] = "Bearer";
+    $responsePayload["expires_in"] = getAuthTokenTtlSeconds();
+}
+
+echo json_encode($responsePayload);
 exit;

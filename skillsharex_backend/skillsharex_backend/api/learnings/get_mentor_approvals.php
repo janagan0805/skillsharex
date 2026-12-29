@@ -1,14 +1,12 @@
 <?php
 header("Content-Type: application/json; charset=utf-8");
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
 
-$mentorId = isset($_GET['mentor_id']) && is_numeric($_GET['mentor_id']) ? (int) $_GET['mentor_id'] : 0;
+// Phase 3 Batch 2: Mandatory server-side authentication (OWNER/mentor scope).
+$authUser = requireAuth($conn);
+$mentorId = requireSelfOrForbidden($authUser, $_GET['mentor_id'] ?? null, 'mentor_id');
 $statusFilter = isset($_GET['status']) ? trim((string) $_GET['status']) : 'awaiting_approval';
-
-if ($mentorId <= 0) {
-    echo json_encode(["success" => false, "message" => "Valid mentor_id is required", "data" => []]);
-    exit;
-}
 
 if ($statusFilter === 'all') {
     $sql = "
