@@ -1,0 +1,66 @@
+{
+  "target": "http://localhost/skillsharex_backend",
+  "reachable": false,
+  "results": [
+    {
+      "id": "SEC-AUTZ-001",
+      "scenario": "Unauthenticated GET private profile must return 401 after VULN-001 fix",
+      "status": "BLOCKED",
+      "detail": "Live Apache/MySQL backend unreachable at http://localhost/skillsharex_backend"
+    },
+    {
+      "id": "SEC-AUTZ-002",
+      "scenario": "Unauthenticated POST delete_my_course must return 401",
+      "status": "BLOCKED",
+      "detail": "Live Apache/MySQL backend unreachable at http://localhost/skillsharex_backend"
+    },
+    {
+      "id": "SEC-AUTZ-003",
+      "scenario": "Unauthenticated POST review_topic_completion must return 401",
+      "status": "BLOCKED",
+      "detail": "Live Apache/MySQL backend unreachable at http://localhost/skillsharex_backend"
+    },
+    {
+      "id": "SEC-AUTZ-004",
+      "scenario": "Unauthenticated GET private chat messages must return 401",
+      "status": "BLOCKED",
+      "detail": "Live Apache/MySQL backend unreachable at http://localhost/skillsharex_backend"
+    },
+    {
+      "id": "SEC-AUTZ-005",
+      "scenario": "Unauthenticated POST register_token (FCM hijack) must return 401",
+      "status": "BLOCKED",
+      "detail": "Live Apache/MySQL backend unreachable at http://localhost/skillsharex_backend"
+    },
+    {
+      "id": "SEC-AUTZ-006",
+      "scenario": "Unauthenticated POST permanent_delete_item must return 401",
+      "status": "BLOCKED",
+      "detail": "Live Apache/MySQL backend unreachable at http://localhost/skillsharex_backend"
+    },
+    {
+      "id": "SEC-IMG-001",
+      "scenario": "update_profile rejects arbitrary https profile_image URL (400)",
+      "status": "BLOCKED",
+      "detail": "Live Apache/MySQL backend unreachable at http://localhost/skillsharex_backend"
+    },
+    {
+      "id": "SEC-IMG-002",
+      "scenario": "update_profile rejects javascript: profile_image URI (400)",
+      "status": "BLOCKED",
+      "detail": "Live Apache/MySQL backend unreachable at http://localhost/skillsharex_backend"
+    },
+    {
+      "id": "SEC-IMG-003",
+      "scenario": "update_profile rejects path traversal profile_image (400)",
+      "status": "BLOCKED",
+      "detail": "Live Apache/MySQL backend unreachable at http://localhost/skillsharex_backend"
+    },
+    {
+      "id": "SEC-ROLE-001",
+      "scenario": "Self-elevation to role='admin' in update_profile must be ignored/rejected",
+      "status": "BLOCKED",
+      "detail": "Live Apache/MySQL backend unreachable at http://localhost/skillsharex_backend"
+    }
+  ]
+}

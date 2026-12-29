@@ -1,12 +1,12 @@
 {
   "scanner": "SkillShare X Static Security Audit",
-  "timestamp_utc": "2026-12-23T15:43:02Z",
-  "files_scanned": 291,
-  "total_findings": 33,
+  "timestamp_utc": "2026-12-29T07:01:38Z",
+  "files_scanned": 301,
+  "total_findings": 25,
   "severity_summary": {
     "Critical": 1,
-    "High": 4,
-    "Medium": 28,
+    "High": 2,
+    "Medium": 22,
     "Low": 0
   },
   "findings": [
@@ -28,9 +28,20 @@
       "owasp": "M7:2024",
       "title": "Release minification disabled (isMinifyEnabled = false)",
       "file": "skillsharex/app/build.gradle.kts",
-      "line": 31,
+      "line": 66,
       "evidence": "isMinifyEnabled = false",
       "recommendation": "Enable R8 shrinking/obfuscation for release APKs."
+    },
+    {
+      "rule_id": "SSX-MOB-001",
+      "severity": "High",
+      "cwe": "CWE-319",
+      "owasp": "M5:2024",
+      "title": "Cleartext HTTP traffic allowed globally on Android",
+      "file": "skillsharex/app/src/debug/res/xml/network_security_config.xml",
+      "line": 9,
+      "evidence": "<domain-config cleartextTrafficPermitted=\"true\">",
+      "recommendation": "Restrict cleartext strictly to debug localhost/10.0.2.2; enforce HTTPS in release."
     },
     {
       "rule_id": "SSX-MOB-002",
@@ -42,28 +53,6 @@
       "line": 13,
       "evidence": "android:allowBackup=\"true\"",
       "recommendation": "Set allowBackup='false' or exclude session preferences explicitly."
-    },
-    {
-      "rule_id": "SSX-MOB-003",
-      "severity": "Medium",
-      "cwe": "CWE-798",
-      "owasp": "M1:2024",
-      "title": "Hardcoded private HTTP backend URL in Android client",
-      "file": "skillsharex/app/src/main/java/com/example/skillsharex/data/api/RetrofitClient.kt",
-      "line": 20,
-      "evidence": "private const val BASE_URL = \"http://192.168.63.111/skillsharex_backend/\"",
-      "recommendation": "Inject BASE_URL via Gradle BuildConfig per flavor (HTTPS for staging/prod)."
-    },
-    {
-      "rule_id": "SSX-MOB-001",
-      "severity": "High",
-      "cwe": "CWE-319",
-      "owasp": "M5:2024",
-      "title": "Cleartext HTTP traffic allowed globally on Android",
-      "file": "skillsharex/app/src/main/res/xml/network_security_config.xml",
-      "line": 3,
-      "evidence": "<base-config cleartextTrafficPermitted=\"true\">",
-      "recommendation": "Restrict cleartext strictly to debug localhost/10.0.2.2; enforce HTTPS in release."
     },
     {
       "rule_id": "SSX-ENUM-001",
@@ -94,7 +83,7 @@
       "owasp": "A07:2021",
       "title": "Potential user enumeration message in auth endpoint",
       "file": "skillsharex_backend/skillsharex_backend/api/auth/login.php",
-      "line": 63,
+      "line": 66,
       "evidence": "\"message\" => \"User not found\"",
       "recommendation": "Return identical generic messages for unknown email vs invalid credentials."
     },
@@ -149,20 +138,9 @@
       "owasp": "A07:2021",
       "title": "Potential user enumeration message in auth endpoint",
       "file": "skillsharex_backend/skillsharex_backend/api/community/create_post.php",
-      "line": 39,
+      "line": 44,
       "evidence": "echo json_encode([\"success\" => false, \"message\" => \"User not found\"]);",
       "recommendation": "Return identical generic messages for unknown email vs invalid credentials."
-    },
-    {
-      "rule_id": "SSX-ERR-001",
-      "severity": "High",
-      "cwe": "CWE-209",
-      "owasp": "A05:2021",
-      "title": "Debug display_errors enabled in PHP script",
-      "file": "skillsharex_backend/skillsharex_backend/api/community/get_posts.php",
-      "line": 2,
-      "evidence": "ini_set('display_errors', 1);",
-      "recommendation": "Set display_errors='0' and log errors server-side with error_log()."
     },
     {
       "rule_id": "SSX-ERR-002",
@@ -172,7 +150,7 @@
       "title": "Raw database error leaked in PHP output",
       "file": "skillsharex_backend/skillsharex_backend/api/community/get_posts.php",
       "line": 28,
-      "evidence": "echo json_encode([\"error\" => mysqli_error($conn)]);",
+      "evidence": "error_log(\"get_posts.php query failed: \" . mysqli_error($conn));",
       "recommendation": "Log raw DB error server-side and return a generic error message to clients."
     },
     {
@@ -209,17 +187,6 @@
       "recommendation": "Return identical generic messages for unknown email vs invalid credentials."
     },
     {
-      "rule_id": "SSX-CORS-001",
-      "severity": "Medium",
-      "cwe": "CWE-942",
-      "owasp": "A05:2021",
-      "title": "Wildcard CORS header (Access-Control-Allow-Origin: *)",
-      "file": "skillsharex_backend/skillsharex_backend/api/course/create_course.php",
-      "line": 5,
-      "evidence": "header(\"Access-Control-Allow-Origin: *\");",
-      "recommendation": "Restrict CORS origins to an environment-configured allowlist."
-    },
-    {
       "rule_id": "SSX-ENUM-001",
       "severity": "Medium",
       "cwe": "CWE-204",
@@ -229,17 +196,6 @@
       "line": 30,
       "evidence": "sendResponse(false, \"User not found\", null, 404);",
       "recommendation": "Return identical generic messages for unknown email vs invalid credentials."
-    },
-    {
-      "rule_id": "SSX-CORS-001",
-      "severity": "Medium",
-      "cwe": "CWE-942",
-      "owasp": "A05:2021",
-      "title": "Wildcard CORS header (Access-Control-Allow-Origin: *)",
-      "file": "skillsharex_backend/skillsharex_backend/api/course/update_course.php",
-      "line": 5,
-      "evidence": "header(\"Access-Control-Allow-Origin: *\");",
-      "recommendation": "Restrict CORS origins to an environment-configured allowlist."
     },
     {
       "rule_id": "SSX-ENUM-001",
@@ -253,25 +209,14 @@
       "recommendation": "Return identical generic messages for unknown email vs invalid credentials."
     },
     {
-      "rule_id": "SSX-CORS-001",
-      "severity": "Medium",
-      "cwe": "CWE-942",
-      "owasp": "A05:2021",
-      "title": "Wildcard CORS header (Access-Control-Allow-Origin: *)",
-      "file": "skillsharex_backend/skillsharex_backend/api/profile/upload_profile_image.php",
-      "line": 3,
-      "evidence": "header(\"Access-Control-Allow-Origin: *\");",
-      "recommendation": "Restrict CORS origins to an environment-configured allowlist."
-    },
-    {
       "rule_id": "SSX-ERR-002",
       "severity": "Medium",
       "cwe": "CWE-209",
       "owasp": "A05:2021",
       "title": "Raw database error leaked in PHP output",
       "file": "skillsharex_backend/skillsharex_backend/api/sessions/get_sessions.php",
-      "line": 60,
-      "evidence": "\"message\" => \"Failed to fetch sessions: \" . $conn->error,",
+      "line": 58,
+      "evidence": "error_log(\"get_sessions.php query failed: \" . $conn->error);",
       "recommendation": "Log raw DB error server-side and return a generic error message to clients."
     },
     {
@@ -292,9 +237,20 @@
       "owasp": "A05:2021",
       "title": "Raw database error leaked in PHP output",
       "file": "skillsharex_backend/skillsharex_backend/config/config.php",
-      "line": 22,
-      "evidence": "echo json_encode(['success' => false, 'message' => 'Database connection failed: ' . $conn->connect_error]);",
+      "line": 21,
+      "evidence": "error_log(\"SkillShareX DB connection failed: \" . $conn->connect_error);",
       "recommendation": "Log raw DB error server-side and return a generic error message to clients."
+    },
+    {
+      "rule_id": "SSX-CORS-001",
+      "severity": "Medium",
+      "cwe": "CWE-942",
+      "owasp": "A05:2021",
+      "title": "Wildcard CORS header (Access-Control-Allow-Origin: *)",
+      "file": "skillsharex_backend/skillsharex_backend/config/cors.php",
+      "line": 6,
+      "evidence": "*   - NEVER emits `Access-Control-Allow-Origin: *` alongside credentials.",
+      "recommendation": "Restrict CORS origins to an environment-configured allowlist."
     },
     {
       "rule_id": "SSX-ERR-002",
@@ -303,31 +259,9 @@
       "owasp": "A05:2021",
       "title": "Raw database error leaked in PHP output",
       "file": "skillsharex_backend/skillsharex_backend/config/db.php",
-      "line": 15,
-      "evidence": "\"message\" => \"Database connection failed: \" . $conn->connect_error,",
+      "line": 13,
+      "evidence": "error_log(\"SkillShareX DB connection failed: \" . $conn->connect_error);",
       "recommendation": "Log raw DB error server-side and return a generic error message to clients."
-    },
-    {
-      "rule_id": "SSX-HDR-001",
-      "severity": "Medium",
-      "cwe": "CWE-693",
-      "owasp": "A05:2021",
-      "title": "Missing HTTP security header directive: X-Content-Type-Options",
-      "file": "skillsharex_backend/skillsharex_backend/.htaccess",
-      "line": 1,
-      "evidence": "Header 'X-Content-Type-Options' not configured in .htaccess",
-      "recommendation": "Add `Header always set X-Content-Type-Options ...` in Apache configuration."
-    },
-    {
-      "rule_id": "SSX-HDR-001",
-      "severity": "Medium",
-      "cwe": "CWE-693",
-      "owasp": "A05:2021",
-      "title": "Missing HTTP security header directive: X-Frame-Options",
-      "file": "skillsharex_backend/skillsharex_backend/.htaccess",
-      "line": 1,
-      "evidence": "Header 'X-Frame-Options' not configured in .htaccess",
-      "recommendation": "Add `Header always set X-Frame-Options ...` in Apache configuration."
     },
     {
       "rule_id": "SSX-HDR-001",
@@ -341,17 +275,6 @@
       "recommendation": "Add `Header always set Strict-Transport-Security ...` in Apache configuration."
     },
     {
-      "rule_id": "SSX-HDR-001",
-      "severity": "Medium",
-      "cwe": "CWE-693",
-      "owasp": "A05:2021",
-      "title": "Missing HTTP security header directive: Referrer-Policy",
-      "file": "skillsharex_backend/skillsharex_backend/.htaccess",
-      "line": 1,
-      "evidence": "Header 'Referrer-Policy' not configured in .htaccess",
-      "recommendation": "Add `Header always set Referrer-Policy ...` in Apache configuration."
-    },
-    {
       "rule_id": "SSX-AUTH-001",
       "severity": "High",
       "cwe": "CWE-287",
@@ -361,17 +284,6 @@
       "line": 95,
       "evidence": "No session_start(), JWT, or opaque token issued on login success response",
       "recommendation": "Issue server-side session cookies (HttpOnly; SameSite=Lax) or signed JWTs and verify actor ID server-side on all protected endpoints."
-    },
-    {
-      "rule_id": "SSX-UPL-001",
-      "severity": "High",
-      "cwe": "CWE-434",
-      "owasp": "A04:2021",
-      "title": "Course image upload validates file extension only (no magic-byte check or size cap)",
-      "file": "skillsharex_backend/skillsharex_backend/api/course/create_course.php",
-      "line": 57,
-      "evidence": "Checks pathinfo(..., PATHINFO_EXTENSION) only; no getimagesize()/finfo or max-byte guard",
-      "recommendation": "Validate real image bytes via getimagesize()/finfo_file(), enforce size limit, and re-encode via GD."
     }
   ]
 }
