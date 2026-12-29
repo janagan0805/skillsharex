@@ -1,5 +1,6 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { logoutUser } from '../api/auth';
+import { setUnauthorizedHandler } from '../api/client';
 import type { AuthUser } from '../types';
 
 interface AuthContextValue {
@@ -64,6 +65,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [persistUser]
   );
 
+  const clearLocalSession = useCallback(() => {
+    setUser(null);
+    setImageVersion(0);
+    persistUser(null);
+  }, [persistUser]);
+
+  // Global HTTP 401 handler: clear local UI state so ProtectedRoute redirects to /login.
+  // Auth tokens are HttpOnly cookies only — never stored in localStorage or sessionStorage.
+  useEffect(() => {
+    setUnauthorizedHandler(clearLocalSession);
+    return () => setUnauthorizedHandler(null);
+  }, [clearLocalSession]);
+
   const logout = useCallback(async () => {
     if (user && user.id > 0) {
       try {
@@ -72,10 +86,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Proceed with clearing client state even if offline
       }
     }
-    setUser(null);
-    setImageVersion(0);
-    persistUser(null);
-  }, [user, persistUser]);
+    clearLocalSession();
+  }, [user, clearLocalSession]);
 
   return (
     <AuthContext.Provider value={{ user, imageVersion, setAuthenticatedUser, updateUserLocal, logout }}>

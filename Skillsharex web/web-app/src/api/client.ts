@@ -6,10 +6,40 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 export const apiClient = axios.create({
   baseURL: API_BASE || undefined,
   timeout: 35000,
+  withCredentials: true,
   headers: {
     Accept: 'application/json',
+    'X-Requested-With': 'SkillShareXWeb',
+    'X-Client-Type': 'web',
   },
 });
+
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      const url = (error.config?.url || '').toLowerCase();
+      const isPublicAuth =
+        url.includes('/api/auth/login.php') ||
+        url.includes('/api/auth/register.php') ||
+        url.includes('/api/auth/verify_registration_otp.php') ||
+        url.includes('/api/auth/resend_registration_otp.php') ||
+        url.includes('/api/auth/request_password_otp.php') ||
+        url.includes('/api/auth/verify_password_otp.php');
+
+      if (!isPublicAuth && unauthorizedHandler) {
+        unauthorizedHandler();
+      }
+    }
+    return Promise.reject(error);
+  }
+);
 
 /**
  * Normalizes the existing PHP backend's three envelope formats:
