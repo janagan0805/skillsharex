@@ -18,8 +18,10 @@ if ($conn->connect_error) {
     // For Phase 0 Demo, we might want to suppress DB errors if we are just returning hardcoded data,
     // but the prompt asked for "Database connection" to be present.
     // We will output a JSON error if it fails even in Phase 0 to avoid silent failures.
+    error_log("SkillShareX DB connection failed: " . $conn->connect_error);
     header('Content-Type: application/json');
-    echo json_encode(['success' => false, 'message' => 'Database connection failed: ' . $conn->connect_error]);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Database connection failed. Please try again later.']);
     exit;
 }
 

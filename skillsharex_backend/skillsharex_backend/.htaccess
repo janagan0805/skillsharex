@@ -1,4 +1,12 @@
-# Prevent web access to environment files, local secrets, and Git metadata
-<FilesMatch "(^\.env(\..*)?$|^\.git|firebase-service-account\.json$|\.local\.php$)">
+# Prevent web access to environment files, local secrets, SQL dumps, and Git metadata
+Options -Indexes
+
+<FilesMatch "(^\.env(\..*)?$|^\.git|firebase-service-account\.json$|\.local\.php$|\.sql$)">
     Require all denied
 </FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
