@@ -4,3 +4,9 @@
 !.env.example
 config/gemini.local.php
 config/firebase-service-account.json
+
+# Local database dumps & backups (preserve database/ migrations and setup scripts)
+/*.sql
+*.sql.gz
+*.sql.bak
+!database/*.sql
