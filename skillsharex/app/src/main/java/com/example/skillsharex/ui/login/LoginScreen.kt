@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.skillsharex.network.AuthApiClient
+import com.example.skillsharex.utils.SecureTokenStore
 import com.example.skillsharex.utils.SessionManager
 import kotlinx.coroutines.launch
 
@@ -187,6 +188,9 @@ fun LoginScreen(
                                     if (response.status == "success") {
                                         val user = response.user
                                             ?: throw Exception("User data missing")
+
+                                        // Save opaque token securely in Android Keystore (never plain prefs or logs)
+                                        SecureTokenStore.saveToken(response.token)
 
                                         // Save session data
                                         sessionManager.setLoggedIn(true)

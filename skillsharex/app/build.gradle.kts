@@ -1,7 +1,43 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.serialization)
+}
+
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) {
+        f.inputStream().use { load(it) }
+    }
+}
+
+fun normalizeBaseUrl(raw: String): String {
+    val trimmed = raw.trim()
+    return if (trimmed.endsWith("/")) trimmed else "$trimmed/"
+}
+
+val debugApiBaseUrl = normalizeBaseUrl(
+    (project.findProperty("API_BASE_URL_DEBUG") as String?)
+        ?: System.getenv("API_BASE_URL_DEBUG")
+        ?: localProps.getProperty("API_BASE_URL_DEBUG")
+        ?: "http://10.0.2.2/skillsharex_backend/"
+)
+
+val releaseApiBaseUrlRaw = (project.findProperty("API_BASE_URL_RELEASE") as String?)
+    ?: System.getenv("API_BASE_URL_RELEASE")
+    ?: localProps.getProperty("API_BASE_URL_RELEASE")
+    ?: "https://invalid.example/skillsharex_backend/"
+
+val releaseApiBaseUrl = normalizeBaseUrl(releaseApiBaseUrlRaw)
+require(releaseApiBaseUrl.startsWith("https://")) {
+    "VULN-003 guard: API_BASE_URL_RELEASE must use HTTPS (got: $releaseApiBaseUrl)"
+}
+require(
+    !Regex("""^https://(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)""").containsMatchIn(releaseApiBaseUrl)
+) {
+    "VULN-003 guard: API_BASE_URL_RELEASE must not point to a LAN or loopback address"
 }
 
 android {
@@ -16,19 +52,15 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        val openRouterKey =
-            project.findProperty("OPENROUTER_API_KEY") as String? ?: ""
-
-        buildConfigField(
-            "String",
-            "OPENROUTER_API_KEY",
-            "\"$openRouterKey\""
-        )
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
+        }
         release {
             isMinifyEnabled = false
+            buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

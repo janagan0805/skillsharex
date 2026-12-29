@@ -11,6 +11,7 @@ import com.example.skillsharex.ui.login.LoginScreen
 import com.example.skillsharex.ui.signup.SignUpScreen
 import com.example.skillsharex.ui.splash.AppSplashScreen
 import com.example.skillsharex.ui.splash.OnboardingScreen
+import com.example.skillsharex.network.AuthEvents
 import com.example.skillsharex.utils.SessionManager
 
 @RequiresApi(Build.VERSION_CODES.P)
@@ -20,6 +21,19 @@ fun RootNavHost() {
     val rootNavController = rememberNavController()
     val context = LocalContext.current
     val sessionManager = remember { SessionManager(context) }
+
+    // Global HTTP 401 handler: clear invalid auth state and return to Login safely.
+    LaunchedEffect(Unit) {
+        AuthEvents.unauthorized.collect {
+            if (sessionManager.isLoggedIn()) {
+                sessionManager.logout()
+                rootNavController.navigate(Routes.AUTH_GRAPH) {
+                    popUpTo(Routes.ROOT_GRAPH) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
 
     NavHost(
         navController = rootNavController,

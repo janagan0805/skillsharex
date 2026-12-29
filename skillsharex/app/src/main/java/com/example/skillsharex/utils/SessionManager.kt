@@ -29,6 +29,7 @@ class SessionManager(context: Context) {
     }
 
     fun logout() {
+        SecureTokenStore.clearToken()
         val currentUserId = getUserId()
         val editor = prefs.edit()
         editor.remove(KEY_LOGGED_IN)

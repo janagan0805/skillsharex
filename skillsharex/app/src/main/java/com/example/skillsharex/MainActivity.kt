@@ -15,12 +15,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.skillsharex.navigation.RootNavHost
 import com.example.skillsharex.ui.theme.SkillShareXTheme
+import com.example.skillsharex.utils.SecureTokenStore
 import com.example.skillsharex.utils.SessionManager
 
 class MainActivity : ComponentActivity() {
     @RequiresApi(Build.VERSION_CODES.P)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SecureTokenStore.init(applicationContext)
         val sessionManager = SessionManager(applicationContext)
 
         setContent {
